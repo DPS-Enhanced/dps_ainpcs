@@ -61,12 +61,12 @@ local function spotMenu(entry, key, label, x, y, z, moved)
         id = 'npcspots_one', title = label, menu = 'npcspots_npc',
         options = {
             { title = 'Go there', description = ('%.1f, %.1f, %.1f'):format(x, y, z), icon = 'fa-solid fa-location-arrow',
-              onSelect = function() TriggerServerEvent('dps-ainpcs:spots:goto', key) end },
+              onSelect = function() TriggerServerEvent('dps_ainpcs:spots:goto', key) end },
             { title = 'Put this spot where I stand', description = 'Uses your position and the way you face. Saved for everyone.',
               icon = 'fa-solid fa-thumbtack',
-              onSelect = function() TriggerServerEvent('dps-ainpcs:spots:set', key) end },
+              onSelect = function() TriggerServerEvent('dps_ainpcs:spots:set', key) end },
             { title = 'Back to the config.lua spot', icon = 'fa-solid fa-rotate-left', disabled = not moved,
-              onSelect = function() TriggerServerEvent('dps-ainpcs:spots:reset', key) end },
+              onSelect = function() TriggerServerEvent('dps_ainpcs:spots:reset', key) end },
         },
     })
     lib.showContext('npcspots_one')
@@ -90,8 +90,8 @@ local function npcMenu(entry)
     lib.showContext('npcspots_npc')
 end
 
-RegisterNetEvent('dps-ainpcs:spots:open', function()
-    local list = lib.callback.await('dps-ainpcs:spots:list', false)
+RegisterNetEvent('dps_ainpcs:spots:open', function()
+    local list = lib.callback.await('dps_ainpcs:spots:list', false)
     if not list then return end
     local options = {}
     for _, entry in ipairs(list) do

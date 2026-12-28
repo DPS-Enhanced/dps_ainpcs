@@ -278,7 +278,7 @@ function CompleteCoopQuest(questId, success)
 
             -- Award trust
             if quest.npcId then
-                exports['dps-ainpcs']:AddPlayerTrustWithNPC(
+                exports['dps_ainpcs']:AddPlayerTrustWithNPC(
                     Player and Player.PlayerData.source or 0,
                     quest.npcId,
                     trustReward

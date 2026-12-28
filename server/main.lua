@@ -47,63 +47,34 @@ CreateThread(function()
     print("^2[AI NPCs]^7 Database persistence: ENABLED (batch mode)")
     print("^2[AI NPCs]^7 Player context: ENABLED")
 
-    -- Report shared characters integration
-    if SharedCharacters and SharedCharacters.pool then
-        print("^2[AI NPCs]^7 Shared character pool: LOADED (" .. #SharedCharacters.pool .. " characters)")
-    else
-        print("^3[AI NPCs]^7 Shared character pool: NOT AVAILABLE (dps-badpeds not running?)")
-    end
 end)
 
 -----------------------------------------------------------
 -- SHARED CHARACTER AVAILABILITY CHECK
 -----------------------------------------------------------
--- Checks if a shared character is available (not in jail)
--- Uses ac-pedinteraction's jail status cache for performance
+-- The recurring characters, and whether each is around, belong to dps_npc.
 function IsSharedCharacterAvailable(characterId)
-    -- First check if this is a shared character
-    if not SharedCharacters or not SharedCharacters.pool then
-        return true  -- No shared pool, assume available
-    end
-
-    local char = SharedCharacters.GetById(characterId)
-    if not char then
-        return true  -- Not a shared character, assume available
-    end
-
-    -- Use dps-badpeds's cached jail status check
-    local available = exports['dps-badpeds']:IsCharacterAvailable(char.firstname, char.lastname)
-
-    if Config.Debug and Config.Debug.enabled and not available then
-        print(("[AI NPCs] Character %s %s is currently in jail"):format(char.firstname, char.lastname))
-    end
-
-    return available
+    if not DpsNpc.Roster.GetById(characterId) then return true end   -- not one of them
+    return exports.dps_npc:IsCharacterAvailable(characterId) == true
 end
 
--- Listen for arrest events from dps-badpeds
-RegisterNetEvent('dps-ainpcs:characterArrested', function(firstname, lastname, jailHours)
-    print(("[AI NPCs] ^3Character arrested: %s %s for %d hours^7"):format(firstname, lastname, jailHours or 0))
-
-    -- Find active conversations with this character and end them
-    local charId = string.lower(firstname) .. "_" .. string.lower(lastname)
+-- A character who is jailed walks out of the talk they were in. Heard from dps_core, on the
+-- server only: a player's game has no say in who is arrested.
+AddEventHandler('dps_core:report', function(report)
+    if type(report) ~= 'table' or report.kind ~= 'npc.character_jailed' then return end
+    local charId = report.data and report.data.character
     for playerId, conversation in pairs(activeConversations) do
         if conversation.npcId == charId then
-            TriggerClientEvent('ai-npcs:client:endConversation', playerId,
-                "*Police sirens in the distance* I gotta go... NOW!")
+            TriggerClientEvent('ai-npcs:client:endConversation', playerId, 'They got picked up by the police.')
             UnlockNPC(conversation.npcId, playerId)
             activeConversations[playerId] = nil
-            print(("[AI NPCs] Ended conversation with arrested NPC for player %s"):format(playerId))
         end
     end
 end)
 
 -- Get shared character data for NPC spawning
 function GetSharedCharacterData(characterId)
-    if not SharedCharacters or not SharedCharacters.pool then
-        return nil
-    end
-    return SharedCharacters.GetById(characterId)
+    return DpsNpc.Roster.GetById(characterId)
 end
 
 -- Check if NPC can be spawned/interacted with (checks jail status for shared characters)
@@ -571,8 +542,8 @@ function GetNPCById(npcId)
     end
 
     -- Then check shared character pool
-    if SharedCharacters and SharedCharacters.pool then
-        local sharedChar = SharedCharacters.GetById(npcId)
+    do
+        local sharedChar = DpsNpc.Roster.GetById(npcId)
         if sharedChar then
             -- Convert shared character format to NPC format expected by this script
             return {
@@ -770,7 +741,7 @@ RegisterNetEvent('ai-npcs:server:startConversation', function(npcId, pedCoords)
         return
     end
 
-    -- Find NPC config (checks both Config.NPCs and SharedCharacters)
+    -- Find NPC config (own NPCs, handed-over NPCs and recurring characters)
     local npc = GetNPCById(npcId)
 
     if not npc then
@@ -885,6 +856,10 @@ RegisterNetEvent('ai-npcs:server:startConversation', function(npcId, pedCoords)
 end)
 
 function BuildContextualGreeting(npc, playerContext, trustLevel, talkCount)
+    if npc.greet then
+        return playerContext.isCop and npc.greet.cop or npc.greet[trustLevel] or npc.greet['Stranger']
+    end
+
     local greeting = npc.personality.greeting
 
     -- Mold engine: someone who has been here before never gets the first-meeting line again.
@@ -1204,10 +1179,9 @@ exports('GetPlayerTrustWithNPC', function(playerId, npcId)
     if not Player then return 0 end
 
     local identifier = Player.PlayerData.citizenid
-    for _, npc in pairs(Config.NPCs) do
-        if npc.id == npcId then
-            return GetPlayerTrust(identifier, npc.trustCategory, npcId)
-        end
+    local npc = GetNPCById(npcId)
+    if npc then
+        return GetPlayerTrust(identifier, npc.trustCategory, npcId)
     end
     return 0
 end)
@@ -1217,11 +1191,10 @@ exports('AddPlayerTrustWithNPC', function(playerId, npcId, amount)
     if not Player then return false end
 
     local identifier = Player.PlayerData.citizenid
-    for _, npc in pairs(Config.NPCs) do
-        if npc.id == npcId then
-            AddPlayerTrust(identifier, npc.trustCategory, npcId, amount)
-            return true
-        end
+    local npc = GetNPCById(npcId)
+    if npc then
+        AddPlayerTrust(identifier, npc.trustCategory, npcId, amount)
+        return true
     end
     return false
 end)
@@ -1231,11 +1204,10 @@ exports('SetPlayerTrustWithNPC', function(playerId, npcId, value)
     if not Player then return false end
 
     local identifier = Player.PlayerData.citizenid
-    for _, npc in pairs(Config.NPCs) do
-        if npc.id == npcId then
-            SetPlayerTrust(identifier, npc.trustCategory, npcId, value)
-            return true
-        end
+    local npc = GetNPCById(npcId)
+    if npc then
+        SetPlayerTrust(identifier, npc.trustCategory, npcId, value)
+        return true
     end
     return false
 end)

@@ -1,4 +1,4 @@
-// DPS 2026-09-27: subtitle talk layer for dps-ainpcs. Same NUI contract as before:
+// DPS 2026-09-27: subtitle talk layer for dps_ainpcs. Same NUI contract as before:
 //   in:  openConversation {npcName, npcRole} · receiveMessage {message, npcName} · closeConversation
 //   out: sendMessage {message} · offerPayment · endConversation · closeUI
 let conversationOpen = false;
@@ -139,4 +139,4 @@ function endConversation() {
     post('endConversation').catch(() => {});
 }
 
-function GetParentResourceName() { return 'dps-ainpcs'; }
+function GetParentResourceName() { return 'dps_ainpcs'; }

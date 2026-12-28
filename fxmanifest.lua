@@ -1,17 +1,14 @@
 fx_version 'cerulean'
-game 'gta5'
+games { 'gta5', 'gta5enhanced' }
 
-name 'dps-ainpcs'
-author 'DaemonAlex'
+name 'dps_ainpcs'
+author 'DPS Enhanced'
 description 'AI-powered NPC conversation system with trust, quests, and intel'
-version '2.7.0'  -- qbx port + functional quest engine
+version '3.0.0'
 
 shared_scripts {
     '@ox_lib/init.lua',
-    '@dps-badpeds/shared/characters.lua',  -- Shared character pool
-    'config.lua',
-    'quests.lua',
-    'data/crowds.lua'             -- real-people pass: bar crowds, appended to Config.NPCs on both sides
+    'config.lua'
 }
 
 client_scripts {
@@ -21,7 +18,10 @@ client_scripts {
 
 server_scripts {
     '@oxmysql/lib/MySQL.lua',
-    'server/config_secrets.lua',  -- Server-only API keys (not sent to clients)
+    '@dps_npc/shared/roster.lua',
+    'server/config_ai.lua',       -- the model, and the lines for when it is down
+    'quests.lua',                 -- on the server only: players do not get to read the jobs
+    'data/people/*.lua',          -- back stories: nobody talks without one
     'data/places.lua',            -- DPS 2026-09-27: real places a local NPC knows
     'server/main.lua',
     'server/systems/spots.lua',    -- staff-set NPC spots (database), laid over config.lua
@@ -54,7 +54,6 @@ files {
     'html/index.html',
     'html/style.css',
     'html/script.js'
-    -- (L3) audio/*.ogg removed — ElevenLabs TTS retired, text-only now
 }
 
 lua54 'yes'
@@ -64,8 +63,9 @@ dependencies {
     'ox_target',
     'ox_inventory',
     'oxmysql',
-    'qbx_core',      -- pure Qbox (was 'qb-core')
-    'dps-badpeds'    -- Shared character pool and jail status
+    'qbx_core',
+    'dps_core',
+    'dps_npc'
 }
 
 -- Exports for other resources

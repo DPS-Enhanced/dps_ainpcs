@@ -331,6 +331,8 @@ end)
 -- FALLBACK DIALOGUE SYSTEM (uses Config.FallbackResponses)
 -----------------------------------------------------------
 function GetFallbackResponse(npc, reason)
+    if type(npc.lines) == 'table' and #npc.lines > 0 then return npc.lines[math.random(#npc.lines)] end
+
     local category = "generic"
 
     -- Determine category based on NPC trust category
@@ -384,6 +386,12 @@ end
 function GenerateAIResponseInternal(playerId, conversation, playerMessage, onComplete)
     local npc = conversation.npc
     local playerContext = conversation.playerContext
+
+    if Config.AI.apiUrl == '' then   -- no model: the written lines carry the talk
+        TriggerClientEvent('ai-npcs:client:receiveMessage', playerId, GetFallbackResponse(npc, 'api_error'), npc.id)
+        if onComplete then onComplete() end
+        return
+    end
 
     -- Build the enhanced system prompt with context
     local systemPrompt = BuildContextualSystemPrompt(npc, playerContext, conversation)
@@ -897,8 +905,8 @@ function BuildContextualSystemPrompt(npc, playerContext, conversation)
     -- V2.5: NPC MOOD CONTEXT
     -- ===========================================
     local moodContext, moodEffects = "", nil
-    if exports['dps-ainpcs'].BuildMoodContext then
-        moodContext, moodEffects = exports['dps-ainpcs']:BuildMoodContext(npc.id, npc)
+    if exports['dps_ainpcs'].BuildMoodContext then
+        moodContext, moodEffects = exports['dps_ainpcs']:BuildMoodContext(npc.id, npc)
         if moodContext and moodContext ~= "" then
             prompt = prompt .. moodContext .. "\n"
         end
@@ -907,8 +915,8 @@ function BuildContextualSystemPrompt(npc, playerContext, conversation)
     -- ===========================================
     -- V2.5: FACTION TRUST CONTEXT
     -- ===========================================
-    if exports['dps-ainpcs'].BuildFactionContext and citizenid then
-        local factionContext = exports['dps-ainpcs']:BuildFactionContext(npc.id, citizenid, playerContext.name)
+    if exports['dps_ainpcs'].BuildFactionContext and citizenid then
+        local factionContext = exports['dps_ainpcs']:BuildFactionContext(npc.id, citizenid, playerContext.name)
         if factionContext and factionContext ~= "" then
             prompt = prompt .. factionContext .. "\n"
         end
@@ -917,8 +925,8 @@ function BuildContextualSystemPrompt(npc, playerContext, conversation)
     -- ===========================================
     -- V2.5: RUMOR MILL CONTEXT
     -- ===========================================
-    if exports['dps-ainpcs'].BuildRumorContext and citizenid then
-        local rumorContext = exports['dps-ainpcs']:BuildRumorContext(npc.id, citizenid, npc)
+    if exports['dps_ainpcs'].BuildRumorContext and citizenid then
+        local rumorContext = exports['dps_ainpcs']:BuildRumorContext(npc.id, citizenid, npc)
         if rumorContext and rumorContext ~= "" then
             prompt = prompt .. rumorContext .. "\n"
         end
@@ -973,8 +981,8 @@ function BuildContextualSystemPrompt(npc, playerContext, conversation)
     -- ===========================================
     -- V2.5: INTEL CONTEXT (what you can offer)
     -- ===========================================
-    if exports['dps-ainpcs'].BuildIntelContext and citizenid then
-        local intelContext = exports['dps-ainpcs']:BuildIntelContext(npc.id, citizenid)
+    if exports['dps_ainpcs'].BuildIntelContext and citizenid then
+        local intelContext = exports['dps_ainpcs']:BuildIntelContext(npc.id, citizenid)
         if intelContext and intelContext ~= "" then
             prompt = prompt .. intelContext .. "\n"
         end
@@ -1719,7 +1727,7 @@ end
 -- Ollama's documented "load and keep" call; it generates nothing.
 -- ===========================================================================
 local function warmModel(reason)
-    if (Config.AI and Config.AI.provider) ~= "ollama" then return end
+    if Config.AI.provider ~= 'ollama' or Config.AI.apiUrl == '' then return end
     local base = Config.AI.apiUrl or "http://127.0.0.1:11434"
     local body = json.encode({ model = Config.AI.model, prompt = "", keep_alive = -1, stream = false })
     PerformHttpRequest(base .. "/api/generate", function(code, response)

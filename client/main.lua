@@ -121,9 +121,11 @@ CreateThread(function()
     -- Initialize KVP preferences first
     InitializePreferences()
 
-    SpawnNPCs()
-    StartMovementSystem()
-    print("[AI NPCs] Client initialized with movement system and preferences")
+    -- NPCs that belong to another script are moved by that script: no loop here for those.
+    if next(Config.NPCs) then
+        SpawnNPCs()
+        StartMovementSystem()
+    end
 end)
 
 -----------------------------------------------------------
@@ -396,7 +398,7 @@ function CrowdPose(entity, npcData, spot, trySit, markedSeat)
 end
 
 function AddNPCTarget(npc, npcData)
-    if npcData.external then  -- a shop clerk or similar: talking and paying only, no quest board
+    if npcData.external and not npcData.jobs then  -- talking and paying only, no quest board
         exports.ox_target:addLocalEntity(npc, {
             { name = "talk_to_" .. npcData.id, label = "Talk to " .. npcData.name, icon = "fas fa-comments",
               distance = Config.Interaction.distance, onSelect = function() StartConversation(npcData.id) end },
@@ -969,8 +971,8 @@ function StartConversation(npcId)
     local npcInfo = spawnedNPCs[npcId]
     if not npcInfo then return end
 
-    -- Stop NPC movement during conversation
-    if DoesEntityExist(npcInfo.entity) then
+    -- Stop NPC movement during conversation. A ped of another script is moved by that script.
+    if not npcInfo.external and DoesEntityExist(npcInfo.entity) then
         ClearPedTasksImmediately(npcInfo.entity)
         npcInfo.isMoving = false
         npcInfo.inConversation = true
@@ -1019,7 +1021,13 @@ function StartConversation(npcId)
     print(("[AI NPCs] Started conversation with %s"):format(npcInfo.data.name))
 end
 
+-- The HUD goes away while somebody talks and comes back on every way out.
+local function hudAway(away)
+    if GetResourceState('dps_hud') == 'started' then exports.dps_hud:Away('dps_ainpcs', away) end
+end
+
 function OpenConversationUI(npcData)
+    hudAway(true)
     SetNuiFocus(true, true)
     SendNUIMessage({
         action = "openConversation",
@@ -1035,13 +1043,13 @@ function EndConversation(reason)
     local npcInfo = spawnedNPCs[activeConversation.npcId]
     if npcInfo and DoesEntityExist(npcInfo.entity) then
         -- Clear animation, then go back to the spot's pose
-        ClearPedTasks(npcInfo.entity)
+        if not npcInfo.external then ClearPedTasks(npcInfo.entity) end
         npcInfo.inConversation = false
         local ent, data = npcInfo.entity, npcInfo.data
         SetTimeout(600, function()
             if DoesEntityExist(ent) and not npcInfo.inConversation then
                 if npcInfo.external then
-                    TriggerEvent('dps-ainpcs:externalReleased', data.id, ent)  -- the owner puts its ped back to work
+                    TriggerEvent('dps_ainpcs:externalReleased', data.id, ent)  -- the owner puts its ped back to work
                 else
                     ApplyNPCScenario(ent, data)
                 end
@@ -1056,6 +1064,7 @@ function EndConversation(reason)
     end
 
     SetNuiFocus(false, false)
+    hudAway(false)
     SendNUIMessage({
         action = "closeConversation"
     })
@@ -1336,11 +1345,11 @@ end
 -- Long replies are cut for the bubble; the talk panel still shows the whole line.
 local function npcBubble(entityOrCoords, name, text, fallbackTitle, fallbackMs)
     if type(text) ~= 'string' or text == '' then return end
-    if GetResourceState('dps-chat') == 'started' then
+    if GetResourceState('dps_chat') == 'started' then
         local short = #text > 118 and (text:sub(1, 115) .. '...') or text
         local ms = math.min(12000, 4000 + #short * 50)   -- longer lines stay up longer
         local ok, id = pcall(function()
-            return exports['dps-chat']:ShowBubble(entityOrCoords, short, { tag = name, kind = 'npc', duration = ms })
+            return exports.dps_chat:ShowBubble(entityOrCoords, short, { tag = name, kind = 'npc', duration = ms })
         end)
         if ok and id then return end
     end
@@ -1628,7 +1637,7 @@ AddEventHandler('onResourceStop', function(resourceName)
         end
         if DoesEntityExist(npcInfo.entity) then
             exports.ox_target:removeLocalEntity(npcInfo.entity)
-            DeleteEntity(npcInfo.entity)
+            if not npcInfo.external then DeleteEntity(npcInfo.entity) end   -- never somebody else's ped
         end
     end
 
@@ -1756,7 +1765,7 @@ exports('PlayAudioAtLocation', PlayAudioAtLocation)
 -- RegisterExternalNPC; the owner attaches its ped here so players can talk to it.
 -----------------------------------------------------------
 local function externalDef(id)
-    for _, d in ipairs(GlobalState['dps-ainpcs:external'] or {}) do
+    for _, d in ipairs(GlobalState['dps_ainpcs:external'] or {}) do
         if d.id == id then return d end
     end
     return nil

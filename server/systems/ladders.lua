@@ -79,7 +79,7 @@ local function runPayoff(src, payoff, citizenid, npcId)
                 local d = tonumber(delta) or 0
                 if d ~= 0 then
                     pcall(function()
-                        exports['dps-ainpcs']:AddFactionTrust(citizenid, faction, d, 'ladder:' .. tostring(npcId))
+                        exports['dps_ainpcs']:AddFactionTrust(citizenid, faction, d, 'ladder:' .. tostring(npcId))
                     end)
                 end
             end

@@ -460,9 +460,9 @@ RegisterNetEvent('ai-npcs:server:reportObjective', function(questId)
 
         -- Optional Discord log (no-op if logging disabled).
         -- Signature: LogQuestCompletion(playerId, npcId, npcName, questId, trustReward)
-        if exports['dps-ainpcs'].LogQuestCompletion then
+        if exports['dps_ainpcs'].LogQuestCompletion then
             pcall(function()
-                exports['dps-ainpcs']:LogQuestCompletion(
+                exports['dps_ainpcs']:LogQuestCompletion(
                     src, npcId, (npc and npc.name) or npcId, quest.title,
                     (quest.reward and quest.reward.trust) or 0
                 )
@@ -476,6 +476,17 @@ end)
 -----------------------------------------------------------
 function GrantQuestReward(src, citizenid, Player, npc, npcId, quest)
     local reward = quest.reward or {}
+
+    -- The one place that says a player finished a job. A skills script listens to
+    -- 'dps_core:report' and decides what it is worth; this script does not.
+    exports.dps_core:Report('npc.job_done', {
+        citizen = citizenid,
+        npc = npcId,
+        job = tostring(quest.id),
+        type = quest.type or 'other',
+        skill = quest.skill,
+        difficulty = quest.difficulty or 1,
+    })
 
     -- Mold engine: the NPC remembers the finished job.
     if RememberEngine and npc then
@@ -505,10 +516,10 @@ function GrantQuestReward(src, citizenid, Player, npc, npcId, quest)
     end
 
     -- Faction trust (quest.factionTrust = { faction = delta, ... })
-    if quest.factionTrust and exports['dps-ainpcs'].AddFactionTrust then
+    if quest.factionTrust and exports['dps_ainpcs'].AddFactionTrust then
         for faction, delta in pairs(quest.factionTrust) do
             pcall(function()
-                exports['dps-ainpcs']:AddFactionTrust(citizenid, faction, delta, 'quest:' .. tostring(quest.id))
+                exports['dps_ainpcs']:AddFactionTrust(citizenid, faction, delta, 'quest:' .. tostring(quest.id))
             end)
         end
     end
