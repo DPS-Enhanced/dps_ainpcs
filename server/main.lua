@@ -799,7 +799,7 @@ RegisterNetEvent('ai-npcs:server:startConversation', function(npcId, pedCoords)
         end
     elseif useModel then
         local sent = false
-        local function deliver(line, gesture)
+        local function deliver(line, gesture, written)
             if sent or activeConversations[src] ~= conversation then return end
             sent = true
             table.insert(conversation.conversationHistory, { role = "assistant", content = line })
@@ -807,7 +807,7 @@ RegisterNetEvent('ai-npcs:server:startConversation', function(npcId, pedCoords)
             -- The greeting is the first thing anyone hears from this character, and the
             -- same few lines come round again and again, so they cache after the first
             -- play and are then instant and free.
-            SpeakNPCLine(src, npc, line)
+            SpeakNPCLine(src, npc, line, written and 'greeting' or nil)
         end
         local ok = pcall(function()
             local systemPrompt = BuildContextualSystemPrompt(npc, playerContext, conversation)
@@ -815,7 +815,7 @@ RegisterNetEvent('ai-npcs:server:startConversation', function(npcId, pedCoords)
                 and "They just walked up to you again. Say your first line to them, in character, the way you would greet someone you have met before. One or two sentences, then one gesture tag."
                 or "A stranger just walked up to you. Say your first line to them, in character. One or two sentences, then one gesture tag."
             RequestModelText(systemPrompt, { { role = "user", content = ask } }, 90, function(text)
-                if type(text) ~= "string" or #text < 2 then return deliver(greeting) end
+                if type(text) ~= "string" or #text < 2 then return deliver(greeting, nil, true) end
                 text = CleanAIResponse and CleanAIResponse(text) or text
                 local gesture
                 local tag = text:match("%[([%a_]+)%]%s*$")
@@ -826,16 +826,16 @@ RegisterNetEvent('ai-npcs:server:startConversation', function(npcId, pedCoords)
                 end
                 text = text:gsub("%s*%[[%a_]+%]", "")
                 text = text:match("^%s*(.-)%s*$") or text
-                if #text < 2 then return deliver(greeting) end
+                if #text < 2 then return deliver(greeting, nil, true) end
                 deliver(text, gesture)
             end)
         end)
-        if not ok then deliver(greeting) end
+        if not ok then deliver(greeting, nil, true) end
         -- If the model has not answered in 6 s, the static line goes out and the model line is dropped.
-        SetTimeout(6000, function() deliver(greeting) end)
+        SetTimeout(6000, function() deliver(greeting, nil, true) end)
     else
         TriggerClientEvent('ai-npcs:client:receiveMessage', src, greeting, npc.id)
-        SpeakNPCLine(src, npc, greeting)
+        SpeakNPCLine(src, npc, greeting, 'greeting')
     end
 
     -- Add trust for visiting (H1: rate-limited per NPC per player so it can't
