@@ -3,6 +3,7 @@
 --   hello   more first words, next to `greet` in the back story
 --   who, job, place, work   answers to a stranger's first questions
 --   how, bye                answers for anyone but the police
+--   buddy   the one they stand with butts in, to somebody new. He has no back story and never answers.
 --   wait    said while the model works on an answer: to a stranger, and to somebody they know
 EarlyLines = {
     aldo = {
@@ -21,10 +22,11 @@ EarlyLines = {
             stranger = { "You interrupted me.", "Hm. Let me look at you a moment.", "Slow down. I'm an old man.", "That is a question. Let me think if I like it." },
             known = { "Sit a minute. I'm thinking.", "For you, I'll think about it." },
         },
+        buddy = { name = 'Rocco', lines = { "Hey. You see two people talking here, or you blind?", "Who the fuck is this guy?", "Watch how you talk to him.", "You believe this kid?", "Boss, you want me to walk this one home?" } },
     },
     paulie = {
         hello = {
-            Stranger = { "Hey. You see two people talking here, or you blind?", "What? What do you want? Talk fast." },
+            Stranger = { "Hey. You see me talking here, or you blind?", "What? What do you want? Talk fast." },
             Acquaintance = { "Oh, good. This one. My day was going too well." },
             Trusted = { "Get over here. You eat? You look like a coat hanger." },
         },

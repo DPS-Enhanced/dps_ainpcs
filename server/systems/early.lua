@@ -71,6 +71,7 @@ function EarlyAnswer(playerId, conversation, message)
     SetTimeout(math.random(300, 800), function()   -- nobody answers in no time at all
         TriggerClientEvent('ai-npcs:client:receiveMessage', playerId, line, npc.id, false, ask == 'bye' and 'nod' or nil)
         SpeakNPCLine(playerId, npc, line, ask)
+        if ask ~= 'bye' then EarlyBuddy(playerId, conversation, line, 35) end
     end)
     return true
 end
@@ -97,6 +98,28 @@ function EarlyWait(playerId, conversation)
     SpeakNPCLine(playerId, npc, line, 'waiting')
 end
 
+--- The one they stand with says a line of his own: once in a talk, to somebody new, never to the
+--- police. The voice script makes his mouth move and turns his eyes for everyone who hears it.
+function EarlyBuddy(playerId, conversation, after, chance)
+    local npc = conversation.npc
+    local buddy, at = npc.early and npc.early.buddy, npc.standsWith
+    if not buddy or not at or conversation.buddySpoke or GetResourceState('dps-voice') ~= 'started' then return end
+    if conversation.playerContext and conversation.playerContext.isCop then return end
+    if conversation.trustLevel ~= 'Stranger' and conversation.trustLevel ~= 'Acquaintance' then return end
+    if math.random(100) > chance then return end
+    conversation.buddySpoke = true
+    local line = pick(npc.id .. ':buddy', buddy.lines)
+    SetTimeout(math.floor(#(after or '') / 14 * 1000) + 700, function()
+        exports['dps-voice']:Say({
+            npc = buddy.name, text = line, keep = true, topic = 'buddy', mood = 'stranger',
+            coords = vector3(at.coords.x, at.coords.y, at.coords.z), range = 10.0,
+            turn = npc.name,   -- waits for the one you talk to, and the other way round
+            ped = { model = joaat(at.model), look = playerId },
+        })
+        TriggerClientEvent('ai-npcs:client:buddyLine', playerId, line, npc.id, buddy.name, joaat(at.model), at.coords)
+    end)
+end
+
 --- Every written line of everybody who has them, for the recorder.
 function EarlyAll()
     local out = {}
@@ -118,6 +141,7 @@ function EarlyAll()
         add(p, 'waiting', 'stranger', p.early.wait.stranger)
         add(p, 'waiting', 'known', p.early.wait.known)
         add(p, 'set answer', 'anyone', p.lines)
+        if p.early.buddy then add(p.early.buddy, 'buddy', 'stranger', p.early.buddy.lines) end
     end
     return out
 end

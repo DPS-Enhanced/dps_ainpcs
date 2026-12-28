@@ -41,4 +41,18 @@ for id in pairs(People) do
     for _ = 1, 40 do local n = #spoke EarlyWait(1, w) run = #spoke > n and run + 1 or 0 check(id .. " does not cover two waits in a row", run < 2) end
     check(id .. " uses every wait line once", #spoke - before == #People[id].early.wait.stranger)
 end
+
+-- the one who stands with the boss butts in
+local said, oldExports = {}, exports
+joaat = function() return 7 end
+GetResourceState = function() return 'started' end
+exports = setmetatable({}, { __index = function() return { Say = function(_, o) said[#said + 1] = o end } end })
+local function boss(level, cop, with) local c = talk('aldo', level, cop) c.npc = setmetatable({ standsWith = with }, { __index = People.aldo }) return c end
+local rocco = { model = 'x', coords = { x = 1, y = 2, z = 3, w = 0 } }
+local c = boss('Stranger', false, rocco)
+for _ = 1, 5 do EarlyBuddy(1, c, 'Yes?', 100) end
+check("the buddy butts in once in a talk", #said == 1 and said[1].npc == 'Rocco' and said[1].keep and said[1].turn == People.aldo.name)
+EarlyBuddy(1, boss('Trusted', false, rocco), '', 100) EarlyBuddy(1, boss('Stranger', true, rocco), '', 100) EarlyBuddy(1, boss('Stranger', false, nil), '', 100)
+check("not to a friend, not to the police, not when nobody stands there", #said == 1)
+exports = oldExports
 TriggerClientEvent = oldTrigger

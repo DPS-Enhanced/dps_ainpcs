@@ -838,6 +838,7 @@ RegisterNetEvent('ai-npcs:server:startConversation', function(npcId, pedCoords)
         table.insert(conversation.conversationHistory, { role = "assistant", content = greeting })
         TriggerClientEvent('ai-npcs:client:receiveMessage', src, greeting, npc.id)
         SpeakNPCLine(src, npc, greeting, 'greeting')
+        EarlyBuddy(src, conversation, greeting, 60)
     end
 
     -- Add trust for visiting (H1: rate-limited per NPC per player so it can't

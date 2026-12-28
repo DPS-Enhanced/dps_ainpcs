@@ -1377,6 +1377,17 @@ function HailPlayer(npcId)
     npcBubble(npcInfo.entity, npcInfo.data.name, hail.line or 'waves you over', npcInfo.data.name, 3500)
 end
 
+-- The one he stands with butts in.
+RegisterNetEvent('ai-npcs:client:buddyLine', function(text, npcId, name, model, at)
+    if not activeConversation or activeConversation.npcId ~= npcId or not Config.Interaction.showSubtitles then return end
+    local spot = vector3(at.x, at.y, at.z)
+    for _, ped in ipairs(GetGamePool('CPed')) do
+        if GetEntityModel(ped) & 0xFFFFFFFF == model & 0xFFFFFFFF and #(GetEntityCoords(ped) - spot) < 2.5 and not IsPedDeadOrDying(ped, true) then
+            return npcBubble(ped, name, text, name, 3000)
+        end
+    end
+end)
+
 -- A short line while the answer is being made. The panel keeps waiting.
 RegisterNetEvent('ai-npcs:client:waitLine', function(text, npcId)
     if not activeConversation or activeConversation.npcId ~= npcId or not Config.Interaction.showSubtitles then return end
