@@ -189,6 +189,7 @@ function SpeakNPCLine(playerId, npc, text, topic)
         payer        = playerId,
         conversation = topic == nil,
         keep         = topic ~= nil,
+        how          = topic and EarlyTone and EarlyTone(npc.name, spoken) or nil,
         topic        = topic,
     })
 end
@@ -661,6 +662,7 @@ function GenerateAIResponseInternal(playerId, conversation, playerMessage, onCom
                 -- NPC's free local voice rather than their paid one: nothing caches,
                 -- and a paid voice would be charged per sentence. dps-voice falls back
                 -- to the other free provider, or to silence, and never blocks the reply.
+                if EarlyGestureSound then EarlyGestureSound(playerId, conversation, gesture) end
                 SpeakNPCLine(playerId, npc, aiResponse)
 
                 if Config.Debug and Config.Debug.printResponses then

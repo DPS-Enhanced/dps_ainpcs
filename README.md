@@ -440,6 +440,8 @@ owner can put its ped back to work.
 
 ## Recent changes
 
+- **3.5.0** Rocco Santoro talks: seven people now. Aldo tells somebody new about the neighborhood, and sends them to his people for work. Not heard in game yet.
+- **3.4.0** Every written line has a tone (`data/people/*_tones.lua`), there are lines everybody shares, and people sigh, scoff, gasp and laugh. The family swears. Not heard in game yet.
 - **3.3.0** The one who stands with a person can butt in: once in a talk, to somebody new, in his own voice. Aldo has Rocco. Not seen in game yet.
 - **3.2.0** The first talk (hello, who are you, what do you do, any work) is written and recorded for each person, so it is there at once and the model has nothing to do. Short recorded lines cover the wait for a real answer. Everyone standing near hears a talk, not only the player. The lines are in `data/people/little_italy_lines.lua`; new ones are recorded once after a start. Not seen in game yet.
 - **3.1.0** Live talk with a model on Ollama: every call has the same shape, so the model is not loaded again in the middle of a talk, and it answers at once instead of thinking first. People say distances in blocks and miles. Someone without a gang is no longer described as having one.

@@ -5,6 +5,15 @@ for id, lines in pairs(EarlyLines or {}) do
     if People and People[id] then People[id].early = lines end
 end
 
+--- How a written line is spoken, or nil when nobody wrote that down.
+function EarlyTone(name, text)
+    local t = EarlyTones and EarlyTones[name]
+    if not t then return nil end
+    local tone = t.lines[text]
+    for _, l in ipairs(tone and {} or EarlyTones.shared) do if l[2] == text then tone = l[3] end end
+    return tone and t.sound .. ', ' .. tone or t.sound
+end
+
 local ANYONE = { how = true, bye = true }   -- the rest is only for a stranger: a friend gets a real answer
 local MAX_WORDS = 9
 
@@ -39,6 +48,50 @@ function EarlyAsk(message)
     return found
 end
 
+local sharedAt = {}   -- a shared line -> when somebody said it: two of them do not say the same thing in a row
+local SHARED_PAUSE = 5 * 60000
+
+--- The person's own lines for a topic and the ones everybody has.
+local function withShared(topic, own)
+    local out = {}
+    for _, l in ipairs(own or {}) do out[#out + 1] = l end
+    for _, l in ipairs(EarlyTones and EarlyTones.shared or {}) do
+        if l[1] == topic and GetGameTimer() - (sharedAt[l[2]] or -SHARED_PAUSE) >= SHARED_PAUSE then out[#out + 1] = l[2] end
+    end
+    return out
+end
+
+local function wasSaid(line)
+    for _, l in ipairs(EarlyTones and EarlyTones.shared or {}) do if l[2] == line then sharedAt[line] = GetGameTimer() end end
+end
+
+--- A sound instead of words: a sigh, a scoff, a gasp. True when there was one.
+local lastSound = {}
+function EarlyReaction(playerId, conversation, when)
+    local npc = conversation.npc
+    if not EarlyTones or not EarlyTones[npc.name] or GetResourceState('dps-voice') ~= 'started' then return false end
+    local open = {}
+    for _, r in ipairs(EarlyTones.reactions) do
+        if r.when == when and (r.words ~= lastSound[npc.id] or when ~= 'wait') then open[#open + 1] = r end
+    end
+    local r = open[math.random(math.max(1, #open))]
+    local ped = GetPlayerPed(playerId)
+    if not r or not ped or ped == 0 then return false end
+    lastSound[npc.id] = r.words
+    exports['dps-voice']:Say({
+        npc = npc.name, text = r.words, how = EarlyTones[npc.name].sound .. ', ' .. r.tone, keep = true, topic = 'reaction', mood = when,
+        coords = GetEntityCoords(ped), range = 10.0,
+    })
+    return true
+end
+
+--- The sound that goes with the gesture of an answer, not every time.
+local GESTURE_SOUND = { laugh = 'laugh', shocked = 'shock', damn = 'anger', grunt = 'anger' }
+function EarlyGestureSound(playerId, conversation, gesture)
+    local when = GESTURE_SOUND[gesture]
+    if when and math.random(100) <= 60 then EarlyReaction(playerId, conversation, when) end
+end
+
 local last = {}   -- "person:topic" -> the line said last there, so it is not said twice in a row
 local function pick(key, lines)
     if not lines or #lines == 0 then return nil end
@@ -64,8 +117,9 @@ function EarlyAnswer(playerId, conversation, message)
     if not ask or not (ANYONE[ask] or conversation.trustLevel == 'Stranger') then return false end
     conversation.early = conversation.early or {}
     if conversation.early[ask] then return false end
-    local line = pick(npc.id .. ':' .. ask, npc.early[ask])
+    local line = pick(npc.id .. ':' .. ask, withShared(ask, npc.early[ask]))
     if not line then return false end
+    wasSaid(line)
     conversation.early[ask] = true
     table.insert(conversation.conversationHistory, { role = 'assistant', content = line })
     SetTimeout(math.random(300, 800), function()   -- nobody answers in no time at all
@@ -82,17 +136,26 @@ function EarlyWait(playerId, conversation)
     local npc = conversation.npc
     local sets = npc.early and npc.early.wait
     if not sets then return end
-    if conversation.waited then conversation.waited = false return end
-    if math.random(100) > 75 then return end
+    if conversation.waited then
+        conversation.waited = false
+        if math.random(100) <= 60 then EarlyReaction(playerId, conversation, 'wait') end
+        return
+    end
+    if math.random(100) > 75 then
+        EarlyReaction(playerId, conversation, 'wait')
+        return
+    end
     local used = conversation.waitUsed or {}
     conversation.waitUsed = used
     local open = {}
-    for _, l in ipairs(conversation.trustLevel == 'Stranger' and sets.stranger or sets.known) do
+    local set = conversation.trustLevel == 'Stranger' and 'stranger' or 'known'
+    for _, l in ipairs(withShared(set, sets[set])) do
         if not used[l] then open[#open + 1] = l end
     end
     if #open == 0 then return end
     local line = open[math.random(#open)]
     used[line], conversation.waited = true, true
+    wasSaid(line)
     conversation.speakUntil = GetGameTimer() + 300 + math.floor(#line / 14 * 1000)
     TriggerClientEvent('ai-npcs:client:waitLine', playerId, line, npc.id)
     SpeakNPCLine(playerId, npc, line, 'waiting')
@@ -106,12 +169,14 @@ function EarlyBuddy(playerId, conversation, after, chance)
     if not buddy or not at or conversation.buddySpoke or GetResourceState('dps-voice') ~= 'started' then return end
     if conversation.playerContext and conversation.playerContext.isCop then return end
     if conversation.trustLevel ~= 'Stranger' and conversation.trustLevel ~= 'Acquaintance' then return end
+    -- somebody else is talking with him
+    if buddy.id and IsNPCLockedByOther and IsNPCLockedByOther(buddy.id, playerId) then return end
     if math.random(100) > chance then return end
     conversation.buddySpoke = true
     local line = pick(npc.id .. ':buddy', buddy.lines)
     SetTimeout(math.floor(#(after or '') / 14 * 1000) + 700, function()
         exports['dps-voice']:Say({
-            npc = buddy.name, text = line, keep = true, topic = 'buddy', mood = 'stranger',
+            npc = buddy.name, text = line, how = EarlyTone(buddy.name, line), keep = true, topic = 'buddy', mood = 'stranger',
             coords = vector3(at.coords.x, at.coords.y, at.coords.z), range = 10.0,
             turn = npc.name,   -- waits for the one you talk to, and the other way round
             ped = { model = joaat(at.model), look = playerId },
@@ -125,7 +190,7 @@ function EarlyAll()
     local out = {}
     local function add(npc, topic, mood, lines)
         for _, l in ipairs(type(lines) == 'table' and lines or { lines }) do
-            out[#out + 1] = { npc = npc.name, text = l, topic = topic, mood = mood }
+            out[#out + 1] = { npc = npc.name, text = l, how = EarlyTone(npc.name, l), topic = topic, mood = mood, replace = true }
         end
     end
     local ids = {}
@@ -141,6 +206,12 @@ function EarlyAll()
         add(p, 'waiting', 'stranger', p.early.wait.stranger)
         add(p, 'waiting', 'known', p.early.wait.known)
         add(p, 'set answer', 'anyone', p.lines)
+        if EarlyTones and EarlyTones[p.name] then
+            for _, l in ipairs(EarlyTones.shared) do add(p, (l[1] == 'stranger' or l[1] == 'known') and 'waiting' or l[1], ANYONE[l[1]] and 'anyone' or l[1], l[2]) end
+            for _, r in ipairs(EarlyTones.reactions) do
+                out[#out + 1] = { npc = p.name, text = r.words, how = EarlyTones[p.name].sound .. ', ' .. r.tone, topic = 'reaction', mood = r.when, replace = true }
+            end
+        end
         if p.early.buddy then add(p.early.buddy, 'buddy', 'stranger', p.early.buddy.lines) end
     end
     return out

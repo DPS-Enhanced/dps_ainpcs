@@ -23,4 +23,4 @@ for id, p in pairs(People) do
         end
     end
 end
-eq("six people", count, 6)
+eq("seven people", count, 7)
