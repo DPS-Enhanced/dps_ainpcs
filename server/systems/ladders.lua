@@ -158,3 +158,50 @@ function BuildLadderContext(npc, citizenid)
     end
     return ""
 end
+
+local BRUSH_OFFS <const> = 2   -- how often somebody may be turned away before he gets a real answer
+
+--- Whose turn it is to help this character in the place this NPC belongs to: rung, its NPC. nil when there is none.
+function NextStepFor(npc, citizenid)
+    if not npc or not citizenid then return nil end
+    for lk, ladder in pairs(Config.Ladders or {}) do
+        for rk, region in pairs(ladder) do
+            for _, id in ipairs(type(region) == "table" and region.people or {}) do
+                if id == npc.id then
+                    local row = GetLadderRow(citizenid, lk, rk)
+                    if row and row.status ~= "active" then return nil end
+                    local rung = region.rungs[row and tonumber(row.rung) or 1]
+                    if not rung then return nil end
+                    return rung, GetNPCById(rung.npc) or (People and People[rung.npc]) or { id = rung.npc, name = rung.npc }
+                end
+            end
+        end
+    end
+    return nil
+end
+
+--- What the model must know to never be a dead end. `said` = what the player said so far, all talks together.
+function NextStepContext(npc, citizenid, said)
+    local rung, who = NextStepFor(npc, citizenid)
+    if not rung then return "" end
+    local out = { "=== THEIR WAY FORWARD (this is real, use it) ===" }
+    local doing = who.id == npc.id and JobPlaceContext and JobPlaceContext(npc, citizenid) or ""
+    if doing ~= "" then
+        out[#out + 1] = doing
+    elseif who.id == npc.id then
+        out[#out + 1] = "That is you. You have work for them right now. When they ask for work, money or a way in, say yes in your own way and tell them to ask you about work."
+    else
+        out[#out + 1] = ("The one who can help them now is %s, %s. He has %s."):format(who.name, rung.where or "around here", rung.has or "work for them")
+        if npc.helpful then
+            out[#out + 1] = ("You like to help people who are decent to you. Be warm from the first word. When they want work, money, trust or a way in, tell them straight away, in that same answer, about %s: say his name, where he is and to ask him about work, with one honest tip on how to get along with him. No questions first."):format(who.name)
+        elseif said <= 1 then
+            out[#out + 1] = "They only just started talking. You may be hard on them or say no, but leave a hint that there is a way in."
+        elseif said <= BRUSH_OFFS then
+            out[#out + 1] = ("You may still give them a hard time, but if they want work, money, trust or a way in, let it slip that %s is worth talking to."):format(who.name)
+        else
+            out[#out + 1] = ("You have been hard enough. Unless you already did in this talk, send them to %s NOW: say his name, where he is and to ask him about work. You can be rude about it. Do not say no again."):format(who.name)
+        end
+        out[#out + 1] = "Never send them to the job centre when they want this kind of work."
+    end
+    return table.concat(out, "\n") .. "\n"
+end

@@ -50,12 +50,22 @@ function FormatLedgerBlock(items, sources)
     return table.concat(out, "\n") .. "\n"
 end
 
+-- The police tables belong to another script. Without it there is no such news, and no error on every answer.
+local there = {}
+local function hasTable(name)
+    if there[name] == nil then
+        local rows = MySQL.query.await("SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?", { name }) or {}
+        there[name] = rows[1] ~= nil
+    end
+    return there[name]
+end
+
 function BuildLedgerContext(npc)
     local cfg = Config.Ledger or {}
     local hours = cfg.hours or 48
     local sources = LedgerSourcesFor(npc)
     local items = {}
-    if sources.mdt then
+    if sources.mdt and hasTable('wsb_mdt_dispatches') and hasTable('wsb_mdt_warrants') then
         local rows = MySQL.query.await([[
             SELECT type, title, location, TIMESTAMPDIFF(HOUR, created_at, NOW()) AS h
             FROM wsb_mdt_dispatches WHERE created_at > NOW() - INTERVAL ? HOUR
@@ -83,7 +93,7 @@ function BuildLedgerContext(npc)
             items[#items + 1] = { kind = "street", hoursAgo = r.h, text = ("word is somebody pulled a %s"):format((r.action_type or "job"):gsub("_", " ")) }
         end
     end
-    local news = MySQL.query.await([[
+    local news = hasTable('wsb_mdt_incidents') and MySQL.query.await([[
         SELECT title, location, TIMESTAMPDIFF(HOUR, closed_at, NOW()) AS h FROM wsb_mdt_incidents
         WHERE status = 'closed' AND closed_at > NOW() - INTERVAL ? HOUR
         ORDER BY closed_at DESC LIMIT 4

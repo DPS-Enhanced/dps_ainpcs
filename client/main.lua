@@ -1263,6 +1263,14 @@ local GESTURE_CLIPS = {
     laugh     = 'gesture_shrug_soft',
     shocked   = 'gesture_damn',
     grunt     = 'gesture_displeased',
+    -- the ones with the hands: { dict, clip }
+    kiss_fingers = { 'anim@mp_player_intcelebrationmale@finger_kiss', 'finger_kiss' },
+    chin_flick   = { 'anim@mp_player_intcelebrationmale@chin_brush', 'chin_brush' },
+    crazy        = { 'anim@mp_player_intcelebrationmale@you_loco', 'you_loco' },
+    knuckles     = { 'anim@mp_player_intcelebrationmale@knuckle_crunch', 'knuckle_crunch' },
+    facepalm     = { 'anim@mp_player_intcelebrationmale@face_palm', 'face_palm' },
+    shush        = { 'anim@mp_player_intcelebrationmale@shush', 'shush' },
+    clap         = { 'anim@mp_player_intcelebrationmale@slow_clap', 'slow_clap' },
 }
 
 -- Turn the NPC toward the player: as a task (so the body actually rotates), then pin the
@@ -1317,9 +1325,18 @@ function PlayNPCGesture(entity, gesture)
     if not gesture or not entity or not DoesEntityExist(entity) then return end
     PlayNPCSound(entity, gesture)
     local clip = GESTURE_CLIPS[gesture]
+    local dict = IsPedMale(entity) and 'gestures@m@standing@casual' or 'gestures@f@standing@casual'
+    local ms = 2200
+    if type(clip) == 'table' then
+        if DoesAnimDictExist(clip[1]) then
+            dict, clip, ms = clip[1], clip[2], 3000
+        else
+            print(('[AI NPCs] no such move in this game: %s'):format(clip[1]))
+            clip = 'gesture_shrug_hard'
+        end
+    end
     print(("[AI NPCs] gesture %s -> %s on %s"):format(tostring(gesture), tostring(clip), tostring(entity)))
     if not clip then return end
-    local dict = IsPedMale(entity) and 'gestures@m@standing@casual' or 'gestures@f@standing@casual'
     CreateThread(function()
         RequestAnimDict(dict)
         local waited = 0
@@ -1332,8 +1349,8 @@ function PlayNPCGesture(entity, gesture)
         -- (upper body, keeps the feet planted), then bring the face back.
         ClearPedSecondaryTask(entity)
         Wait(50)
-        TaskPlayAnim(entity, dict, clip, 4.0, -4.0, 2200, 48, 0, false, false, false)
-        Wait(2300)
+        TaskPlayAnim(entity, dict, clip, 4.0, -4.0, ms, 48, 0, false, false, false)
+        Wait(ms + 100)
         if DoesEntityExist(entity) and activeConversation then
             PlayTalkingFace(entity)
         end
@@ -1597,6 +1614,7 @@ RegisterNetEvent('ai-npcs:client:showMyQuests', function(list)
             title = q.title,
             description = ('%s  (%d/%d)'):format(nextDesc, q.done or 0, q.total or 0),
             onSelect = function()
+                if q.go then SetNewWaypoint(q.go.x, q.go.y) end
                 TriggerServerEvent('ai-npcs:server:reportObjective', q.questId)
             end
         }
@@ -1608,6 +1626,7 @@ end)
 
 RegisterNetEvent('ai-npcs:client:questAccepted', function(data)
     if not data then return end
+    if data.go then SetNewWaypoint(data.go.x, data.go.y) end
     exports['ox_lib']:notify({
         title = 'New Job: ' .. (data.title or ''),
         description = data.description or 'Job accepted.',

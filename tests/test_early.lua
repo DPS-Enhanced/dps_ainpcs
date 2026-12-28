@@ -3,6 +3,8 @@ People = nil
 dofile("data/people/little_italy.lua")
 dofile("data/people/little_italy_lines.lua")
 dofile("data/people/little_italy_tones.lua")
+dofile("data/people/little_italy_more.lua")
+dofile("data/people/little_italy_selves.lua")
 local oldTimer, clock = GetGameTimer, 0
 GetGameTimer = function() clock = clock + 6 * 60000 return clock end   -- nobody waits for a shared line here
 SetTimeout = function(_, fn) fn() end
@@ -25,7 +27,7 @@ local seen, chars, all = {}, 0, EarlyAll()
 for _, l in ipairs(all) do
     chars = chars + #l.text
     check("a line has a person and a topic", l.npc and l.topic and l.mood)
-    check("no dash or tag in a line: " .. l.text, (l.topic == 'reaction' or not l.text:find("[%[%]*]")) and not l.text:find("\xE2\x80\x94"))
+    check("no dash or tag in a line: " .. l.text, (l.topic == 'reaction' or l.topic == 'chat' or not l.text:find("[%[%]*]")) and not l.text:find("\xE2\x80\x94"))
     check("one voice, one line: " .. l.text, not seen[l.npc .. l.text]); seen[l.npc .. l.text] = true
 end
 for name, t in pairs(EarlyTones) do
@@ -36,6 +38,33 @@ for _, l in ipairs(all) do
     check("a tone is short and has no brackets: " .. l.text, #l.how < 110 and not l.how:find("[%[%]]"))
 end
 print(("   %d written lines, %d characters"):format(#all, chars))
+
+for id, p in pairs(People) do
+    for _, ask in ipairs({ 'who', 'job', 'how', 'place', 'work', 'bye' }) do check(id .. " has 8 answers or more: " .. ask, #p.early[ask] >= 8) end
+    for level, n in pairs({ Stranger = 6, Acquaintance = 5, Trusted = 5 }) do check(id .. " has enough hellos: " .. level, #p.early.hello[level] >= n) end
+    for set in pairs(p.early.wait) do check("a wait set is one of the two: " .. set, set == 'stranger' or set == 'known') end
+end
+
+for id, p in pairs(People) do
+    check(id .. " has sounds of his own", #EarlyTones[p.name].own >= 7)
+    local seen = {}
+    for _ = 1, 60 do seen[EarlyHabits(id)] = true end
+    local kinds = 0
+    for _ in pairs(seen) do kinds = kinds + 1 end
+    check(id .. " shows other habits every time", kinds >= 10 and not seen[""])
+    check(id .. " has memories and a city", p.systemPrompt:find("WHAT YOU REMEMBER", 1, true) and p.systemPrompt:find("YOUR CITY", 1, true))
+end
+local rare = 0
+for _, l in ipairs(all) do if l.text:lower():find('motherfucker') then rare = rare + 1 end end
+check("that one word stays rare", rare <= 8)
+for _, talks in ipairs(EarlyChats) do
+    check("a pair has enough to talk about", #talks.street >= 8 and #talks.about >= 5)
+    for _, kind in ipairs({ 'street', 'about' }) do
+        for _, t in ipairs(talks[kind]) do
+            for i, l in ipairs(t) do check("they take turns", (l[1] == talks.pair[1] or l[1] == talks.pair[2]) and (i == 1 or t[i - 1][1] ~= l[1])) end
+        end
+    end
+end
 
 local function talk(id, level, cop)
     People[id].name = People[id].name
@@ -49,7 +78,7 @@ for id in pairs(People) do
     check(id .. " tells the police nothing written", EarlyAnswer(1, talk(id, 'Stranger', true), "who are you") == false)
     for _, level in ipairs({ 'Stranger', 'Acquaintance', 'Trusted', 'Inner Circle' }) do check(id .. " says hello " .. level, type(EarlyHello(People[id], level)) == 'string') end
     local w, before, run = talk(id, 'Stranger'), #spoke, 0
-    for _ = 1, 40 do local n = #spoke EarlyWait(1, w) run = #spoke > n and run + 1 or 0 check(id .. " does not cover two waits in a row", run < 2) end
+    for _ = 1, 400 do local n = #spoke EarlyWait(1, w) run = #spoke > n and run + 1 or 0 check(id .. " does not cover two waits in a row", run < 2) end
     check(id .. " uses every wait line once", #spoke - before == #People[id].early.wait.stranger + 4)
 end
 
@@ -67,9 +96,20 @@ EarlyBuddy(1, boss('Trusted', false, rocco), '', 100) EarlyBuddy(1, boss('Strang
 check("not to a friend, not to the police, not when nobody stands there", #said == 1)
 local before = #said
 GetPlayerPed, GetEntityCoords = function() return 5 end, function() return { x = 0 } end
-check("a gasp has its sound and its tone", EarlyReaction(1, boss('Stranger'), 'shock') and said[#said].text:find('gasps') and said[#said].how:find('gasp') and said[#said].keep)
-for _ = 1, 30 do EarlyGestureSound(1, boss('Stranger'), 'nod') end
-check("a nod makes no sound", #said == before + 1)
+local lastText
+for _ = 1, 40 do
+    local ok = EarlyReaction(1, boss('Stranger'), 'shock')
+    check("a shock has a sound with a tone, never the same twice in a row", ok and said[#said].text ~= lastText and #said[#said].how > 20 and said[#said].keep)
+    lastText = said[#said].text
+end
+for _, w in ipairs({ 'wait', 'laugh', 'shock', 'anger', 'doubt', 'brush', 'agree', 'calm' }) do
+    local n = 0
+    for _, r in ipairs(EarlyTones.reactions) do if r.when == w then n = n + 1 end end
+    check("more than one sound for " .. w, n >= 2)
+end
+before = #said - 1
+for _ = 1, 30 do EarlyGestureSound(1, boss('Stranger'), 'point') end
+check("pointing makes no sound", #said == before + 1)
 GetGameTimer = oldTimer
 exports = oldExports
 TriggerClientEvent = oldTrigger

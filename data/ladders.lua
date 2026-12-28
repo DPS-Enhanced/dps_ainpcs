@@ -11,9 +11,13 @@ Config.Ladders = {
     marchetti = {
         little_italy = {
             label = "The way up to Aldo",
+            -- everybody here knows the player's next step and passes them on (NextStepContext)
+            people = { "aldo", "paulie", "rocco", "frankie", "vinnie", "sal", "lenny" },
             rungs = {
                 {
                     npc = "lenny",
+                    where = "down the block from the club",
+                    has = "small starter work, and doing it right is how anybody here starts to trust them",
                     quests = { "petty_mail", "petty_vending", "petty_cars", "petty_test" },
                     breadcrumb = { npc = "frankie", line = "Frankie needs somebody who can count and keep their mouth shut. I said your name." },
                 },
