@@ -1121,7 +1121,7 @@ function BuildContextualSystemPrompt(npc, playerContext, conversation)
     prompt = prompt .. "- Never repeat a phrase or an opener you already used in this talk. If you notice you are about to, say something else.\n"
 
     -- Who can help them next, so nobody is ever a dead end
-    if citizenid and NextStepContext then
+    if citizenid and NextStepContext and not playerContext.isCop then   -- never to the police
         local ok, nextStep = pcall(NextStepContext, npc, citizenid, TimesSpoken(npc.id, citizenid, conversation))
         if ok then
             if nextStep ~= "" then prompt = prompt .. nextStep .. "\n" end
