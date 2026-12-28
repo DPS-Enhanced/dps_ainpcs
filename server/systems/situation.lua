@@ -181,11 +181,22 @@ local function kindMatches(kind, words)
     return false
 end
 
+--- How a local says a distance: blocks when it is a walk, miles when it is a drive.
+function HowFar(d)
+    local blocks = math.max(1, math.floor(d / 100 + 0.5))
+    if blocks == 1 then return "about a block" end
+    if blocks <= 8 then return ("about %d blocks"):format(blocks) end
+    local miles = d / 1609.34
+    if miles < 0.75 then return "about half a mile" end
+    if miles < 1.25 then return "about a mile" end
+    local words = ("about %.1f miles"):format(miles):gsub("%.0 ", " ")
+    return words
+end
+
 local function distanceWords(d)
     if not d then return "" end
     if d < 150 then return ", right here" end
-    if d < 1200 then return (", about %d metres away"):format(math.floor(d / 50 + 0.5) * 50) end
-    return (", about %.1f km away, a drive"):format(d / 1000)
+    return ", " .. HowFar(d) .. " away"
 end
 
 function PickBasics(places, here)
