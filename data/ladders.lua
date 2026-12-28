@@ -7,6 +7,19 @@
 ]]
 Config = Config or {}
 Config.Ladders = {
+    -- The way up to Aldo. The next steps come in as their jobs are built.
+    marchetti = {
+        little_italy = {
+            label = "The way up to Aldo",
+            rungs = {
+                {
+                    npc = "lenny",
+                    quests = { "petty_mail", "petty_vending", "petty_cars", "petty_test" },
+                    breadcrumb = { npc = "frankie", line = "Frankie needs somebody who can count and keep their mouth shut. I said your name." },
+                },
+            },
+        },
+    },
     score = {
         ls = {
             label = "Score, Los Santos",
