@@ -63,12 +63,8 @@ end
 function SendPhoneNotification(playerId, notification)
     -- Get NPC info for sender name
     local npcName = "Unknown Contact"
-    for _, npc in pairs(Config.NPCs) do
-        if npc.id == notification.npc_id then
-            npcName = npc.name
-            break
-        end
-    end
+    local sender = GetNPCById(notification.npc_id)
+    if sender then npcName = sender.name end
 
     -- Try different phone systems
     -- QBCore phone (qb-phone)

@@ -7,23 +7,35 @@ ExternalNPCs = ExternalNPCs or {}
 local function publish()
     local slim = {}
     for _, d in pairs(ExternalNPCs) do
-        slim[#slim + 1] = { id = d.id, name = d.name, external = true }
+        slim[#slim + 1] = { id = d.id, name = d.name, role = d.role, external = true, jobs = d.questSet ~= nil }
     end
-    GlobalState['dps-ainpcs:external'] = slim
+    GlobalState['dps_ainpcs:external'] = slim
 end
 
 --- def = { id, name, homeLocation = vector4|vector3, systemPrompt, voiceSamples?, calibration?, voice? (a Config.Voices
 ---         key or a voice id), trustCategory?, contextExport? = { resource, name } }
 --- contextExport is called as exports[resource][name](npcId, playerSource) and returns a string of plain facts.
 exports('RegisterExternalNPC', function(def)
-    if type(def) ~= 'table' or type(def.id) ~= 'string' or type(def.name) ~= 'string' then return false end
+    if type(def) ~= 'table' or type(def.id) ~= 'string' then return false end
+    -- A back story from data/people, with what the owner knows (where the ped is) laid over it.
+    local whole = {}
+    for k, v in pairs(People[def.id] or {}) do whole[k] = v end
+    for k, v in pairs(def) do whole[k] = v end
+    def = whole
+    if type(def.name) ~= 'string' or not def.homeLocation then return false end
+    if type(def.systemPrompt) ~= 'string' or #def.systemPrompt < 40 then
+        print(('[dps_ainpcs] %s has no back story, so they do not talk'):format(def.id))
+        return false
+    end
     for _, npc in pairs(Config.NPCs) do
         if npc.id == def.id then return false end   -- never shadow a configured NPC
     end
     def.voice = (type(def.voice) == 'string' and Config.Voices and Config.Voices[def.voice]) or def.voice
     def.trustCategory = def.trustCategory or 'civilian'
     def.movement = { pattern = 'stationary' }
-    def.systemPrompt = def.systemPrompt or ('You are ' .. def.name .. '.')
+    def.contextReactions = def.contextReactions or {}
+    def.personality = def.personality or {}
+    def.intel = def.intel or {}
     def.external = true
     def._owner = GetInvokingResource() or GetCurrentResourceName()
     ExternalNPCs[def.id] = def

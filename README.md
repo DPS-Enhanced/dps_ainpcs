@@ -1,6 +1,8 @@
 <p align="center"><img src=".github/dps-logo.svg" alt="DelPerroSands" width="360"></p>
 
-# dps-ainpcs
+# dps_ainpcs
+
+**Status:** Being moved to FiveM for GTAV Enhanced. Not yet tested in game.
 
 Talking NPCs for Qbox servers: each NPC answers in free text through a language model, remembers players, and trades intel and jobs for trust and cash.
 
@@ -52,9 +54,9 @@ Each player has 5 tokens, refilled at 5 per minute. At most 5 AI requests run at
 
 ## On its own, and with other scripts
 
-**On its own.** The hard requirements are ox_lib, ox_target, ox_inventory, oxmysql, qbx_core, dps-badpeds and a language model endpoint. With only those, players can talk to every NPC, build trust, pay for intel, take jobs and get item or cash rewards. NPCs remember past talks, react to the player's job, gang, cash and items, and follow their schedules. NPC lines show as ox_lib notifications. A local Ollama model works, so no paid service is needed.
+**On its own.** The hard requirements are ox_lib, ox_target, ox_inventory, oxmysql, qbx_core, dps_core and dps_npc. Without a language model the NPCs still greet and answer with their written lines, but they do not hold a real talk.
 
-**With dps-badpeds.** This one is required. Both scripts share one list of named characters. When police arrest one of those characters through dps-badpeds, that NPC is in jail and players cannot talk to them here until the sentence ends. If a player is in the middle of a talk when the arrest happens, the NPC breaks it off. The script only asks dps-badpeds if a character is available.
+**With dps_gangwars.** It places the crew of Little Italy and hands them over here, so Aldo, Paulie, Frankie, Sal and Vinnie can talk. This script adds no peds of its own for them. When a recurring character of `dps_npc` is jailed, a talk with them ends.
 
 **With dps-chat.** NPC lines appear as speech bubbles over the NPC's head. Without dps-chat they appear as ox_lib notifications.
 
@@ -77,7 +79,7 @@ Required (listed in `fxmanifest.lua` `dependencies`):
 - `ox_target` (talk, pay, work, jobs options)
 - `ox_inventory` (item checks, quest items and rewards)
 - `oxmysql`
-- `dps-badpeds` (the manifest loads `@dps-badpeds/shared/characters.lua` and the server calls its `IsCharacterAvailable` export)
+- `dps_core` (finished jobs are reported here) and `dps_npc` (the recurring characters, and who is in jail)
 
 An AI model endpoint, one of:
 
@@ -87,37 +89,45 @@ An AI model endpoint, one of:
 
 Optional:
 
-- `dps-chat`: NPC speech shows as head bubbles through `exports["dps-chat"]:ShowBubble`. If `dps-chat` is not started, or the call fails, the client falls back to an ox_lib notification. Long lines are cut to 118 characters for the bubble.
+- `dps_chat`: NPC speech shows as head bubbles through `exports.dps_chat:ShowBubble`. If `dps_chat` is not started, or the call fails, the client falls back to an ox_lib notification. Long lines are cut to 118 characters for the bubble.
 - A phone, one of `lb-phone`, `npwd`, `qb-phone` or `gksphone`: used to deliver NPC phone notifications when started (`server/systems/notifications.lua`). An ox_lib notification is always sent as well.
 - `dps-voice`: when started, NPC lines are also spoken aloud through `exports["dps-voice"]:Say`. Stage directions in asterisks are left out. Without it, lines are text only.
 - `wasabi_mdt`: when its tables exist, NPCs hear about recent police calls, warrants and closed incidents (see "On its own, and with other scripts").
 - Discord webhooks, for `Config.Logs`.
 
-Convars: this resource reads none. The API key is `Config.AI.apiKey` in `config.lua` (see the warning in Installation).
+The model is set in `server.cfg`, with `set` and never `setr`, so no player can read it:
+
+```cfg
+set dps_ai_provider "ollama"
+set dps_ai_url "http://<address>:11434"
+set dps_ai_model "<model>:<tag>"
+set dps_ai_key ""
+```
+
+With no `dps_ai_url` nothing goes over the network, and every NPC says its own written lines.
 
 ## Installation
 
-1. Put the folder in your resources directory as `dps-ainpcs`.
-2. Copy `config.example.lua` to `config.lua` if you do not have one.
-3. Run `sql/install.sql`, then `sql/upgrade_v2.5.sql`, on your database. Both use `CREATE TABLE IF NOT EXISTS`.
-4. In `config.lua`, set `Config.AI.provider`, `apiUrl`, `model` and, if your provider needs one, `apiKey`.
-   - Warning: `config.lua` is a shared script, so its contents are loaded on the client too. Do not leave a paid API key in it on a public server. Use a provider that needs no key, or put the model behind an address that checks access itself.
-5. Start order in `server.cfg`, after the dependencies:
+1. Put the folder in your resources directory as `dps_ainpcs`.
+2. Run `sql/install.sql`, then `sql/upgrade_v2.5.sql`, on your database. Both use `CREATE TABLE IF NOT EXISTS`.
+3. Add the model settings above to `server.cfg`.
+4. Start order in `server.cfg`, after the dependencies:
    ```
    ensure ox_lib
    ensure oxmysql
    ensure qbx_core
    ensure ox_inventory
    ensure ox_target
-   ensure dps-badpeds
-   ensure dps-chat      # optional
-   ensure dps-ainpcs
+   ensure dps_core
+   ensure dps_npc
+   ensure dps_chat      # optional
+   ensure dps_ainpcs
    ```
-6. Grant admin commands if needed, for example:
+5. Grant admin commands if needed, for example:
    ```
    add_ace group.admin command allow
    ```
-7. Restart the server and run `/ainpc test` from the console to check the model connection.
+6. Restart the server and run `/ainpc test` from the console to check the model connection.
 
 Tables created: `ai_npc_trust`, `ai_npc_quests`, `ai_npc_intel_cooldowns`, `ai_npc_referrals`, `ai_npc_debts`, `ai_npc_memories`, `ai_npc_ladders`, `ai_npc_conversations`, `ai_npc_faction_trust`, `ai_npc_rumors`, `ai_npc_intel`, `ai_npc_intel_purchases`, `ai_npc_notifications`, `ai_npc_coop_quests`, `ai_npc_coop_members`, `ai_npc_relationships`, `ai_npc_player_actions`, `ai_npc_interrogations`.
 
@@ -134,7 +144,7 @@ leaves your network.
 | **Ollama** (default) | `"ollama"` | `http://127.0.0.1:11434` | The simplest. Install Ollama, run `ollama pull <model>`, and it serves on that address. Uses Ollama's own `/api/chat`, which is the faster path and the only one that applies the context settings below. |
 | **Ollama on another machine** | `"ollama"` | `http://<that machine>:11434` | Run the model on a PC with a good graphics card and point the game server at it. Start Ollama there with `OLLAMA_HOST=0.0.0.0`, and only open that port to the game server. |
 | **Any OpenAI-compatible local server** | `"openai"` | The full chat-completions URL, for example `http://127.0.0.1:1234/v1/chat/completions` | LM Studio, llama.cpp's server, vLLM, text-generation-webui and others speak this format. `apiKey` can stay empty. Set the context size in that program, because the context settings below are not sent on this path. |
-| **A cloud service** | `"openai"` or `"anthropic"` | The service's URL | Works, costs money per message, and needs a key. See the warning in Installation about keys in `config.lua`. |
+| **A cloud service** | `"openai"` or `"anthropic"` | The service's URL | Works, costs money per message, and needs a key. Keep the key in `server.cfg` |
 
 Set `ollamaNativeApi = false` to make the Ollama provider use the OpenAI-compatible format instead.
 
@@ -298,7 +308,7 @@ Other files:
 
 ## Adding an NPC
 
-Add an entry to `Config.NPCs` in `config.lua`. Run `/createnpc <id> [name] [role]` to print a starting template with your position.
+For somebody another script places, write a back story in `data/people/` and hand the ped over (see External NPCs). For one this script places itself, add an entry to `Config.NPCs` in `config.lua`; every player downloads that file, so keep secrets out of it. Run `/createnpc <id> [name] [role]` to print a starting template with your position.
 
 ```lua
 {
@@ -327,9 +337,36 @@ Add an entry to `Config.NPCs` in `config.lua`. Run `/createnpc <id> [name] [role
 - Give an NPC jobs by adding quests for their `role` in `quests.lua`.
 - Restart the resource after editing.
 
+## Back stories
+
+Nobody talks without a written back story. They are in `data/people/`, on the server only: a player's game never gets the story, the secrets or the jobs.
+
+| Field | What it is |
+|---|---|
+| `story` | Who they are, how they talk, what they want. Always sent to the model. |
+| `facts` | What they may say, in four levels of trust. A level the player has not reached is never sent to the model, so nobody can talk it out of them. |
+| `voiceSamples` | A few lines in their own voice |
+| `greet` | The first words for each level of trust, and for the police |
+| `lines` | What they say when the model is slow or down |
+
+Written so far: the six of Little Italy. The contacts of the old server are kept in `data/contacts.lua` and are not loaded.
+
+## Finished jobs
+
+Each finished job is reported once, for a skills script to use:
+
+```lua
+AddEventHandler('dps_core:report', function(report)
+    if report.kind ~= 'npc.job_done' then return end
+    -- report.data: citizen, npc, job, type, skill, difficulty
+end)
+```
+
+A quest can carry `skill` and `difficulty`. This script gives no skill points itself.
+
 ## Exports (server)
 
-Other resources can call these on `dps-ainpcs`:
+Other resources can call these on `dps_ainpcs`:
 
 - Trust: `GetPlayerTrustWithNPC`, `AddPlayerTrustWithNPC`, `SetPlayerTrustWithNPC`
 - Factions: `GetNPCFaction`, `GetFactionTrust`, `AddFactionTrust`, `RecordFactionKill`, `GetNPCFactionView`, `BuildFactionContext`
@@ -348,8 +385,8 @@ Other resources can call these on `dps-ainpcs`:
 Example:
 
 ```lua
-local trust = exports['dps-ainpcs']:GetPlayerTrustWithNPC(source, 'informant_yellowjack')
-exports['dps-ainpcs']:AddFactionTrust(citizenid, 'vagos', 10)
+local trust = exports['dps_ainpcs']:GetPlayerTrustWithNPC(source, 'informant_yellowjack')
+exports['dps_ainpcs']:AddFactionTrust(citizenid, 'vagos', 10)
 ```
 
 ## Troubleshooting
@@ -359,7 +396,7 @@ exports['dps-ainpcs']:AddFactionTrust(citizenid, 'vagos', 10)
 - **"Connection failed" in the server console:** the URL is wrong or blocked. For `openai`, `apiUrl` must be the full chat-completions URL. For `ollama`, give the base URL only.
 - **Players get no reply after several messages:** they ran out of tokens (5, refilling 5 per minute). Use `/ainpc tokens <id>` and `/ainpc refill <id>`.
 - **Speech shows as a corner notification, not a head bubble:** `dps-chat` is not started, or it does not export `ShowBubble`. This is the built-in fallback.
-- **Resource fails to start on a missing file:** `dps-badpeds` must be installed and started before `dps-ainpcs`. `server/config_secrets.lua` must exist (it ships empty).
+- **Resource does not start:** `dps_core` and `dps_npc` must be started before `dps_ainpcs`.
 - **Database errors:** run both SQL files. `ai_npc_*` tables are missing if only `install.sql` was run.
 - **A job or item reaction never triggers:** the job and item names in `Config.PlayerContext` do not match your server. Edit them.
 - **NPC missing from the map:** NPCs spawn only within `Config.Movement.spawnDistance` of a player, and `schedule` NPCs only at their active hours.
@@ -374,7 +411,7 @@ trust and rate limits.
 Server, once the character exists:
 
 ```lua
-exports['dps-ainpcs']:RegisterExternalNPC({
+exports['dps_ainpcs']:RegisterExternalNPC({
     id = 'shopclerk_sandy_247',            -- never the id of a configured NPC
     name = 'Raj',
     homeLocation = vector4(x, y, z, h),    -- where the ped stands, for the distance check
@@ -398,10 +435,12 @@ Client, on every client that can see the ped:
 - `DetachExternalNPC(id)` takes them off again (and ends a talk in progress).
 - `IsTalking([id])` says whether this player is in a conversation (with that NPC).
 
-When a talk ends, the client event `dps-ainpcs:externalReleased` (`npcId`, `entity`) fires, so the
+When a talk ends, the client event `dps_ainpcs:externalReleased` (`npcId`, `entity`) fires, so the
 owner can put its ped back to work.
 
 ## Recent changes
+
+- **3.0.0** For FiveM for GTAV Enhanced. Talks for people another script places, so it adds no peds and runs no loop for them. Back stories, jobs and model settings moved to the server: players download about 100 KB less and can not read them. A player's game can no longer say that a character was arrested. The HUD goes away during a talk. Recurring characters come from `dps_npc`. Not yet seen in game.
 
 - **20 November 2026 (2.7.0).** NPC spots: staff type `/npcspots` to see every AI NPC, jump to any of
   its spots, and put that spot where they stand. The new place is saved in `dps_ainpc_spots`, laid over
@@ -439,7 +478,7 @@ its own. The ones marked "pairs with" do more when both are running.
 | [dps-medical](https://github.com/DaemonAlex/dps-medical) | Patient records, illness and diagnostic tests. A companion to wasabi_ambulance. Pairs with dps-inventory: symptoms and diagnoses show on the status panel. |
 | [dps-insurance](https://github.com/DaemonAlex/dps-insurance) | Ties m-Insurance into the MDT, impound, hospital and medical chart, and raises premiums for incidents other scripts report. Pairs with dps-medical and dps-fuel. |
 | [dps-studio](https://github.com/DaemonAlex/dps-studio) | Build rooms, doors and portals in game from one panel (`/studio`), with owners and managers so staff do not have to support them. |
-| [dps-shops](https://github.com/DaemonAlex/dps-shops) | Shop clerks who greet, react to robberies, talk back through dps-ainpcs and remember trouble, plus player-owned stores with delivery runs. Pairs with dps-ainpcs. |
+| [dps-shops](https://github.com/DaemonAlex/dps-shops) | Shop clerks who greet, react to robberies, talk back through dps_ainpcs and remember trouble, plus player-owned stores with delivery runs. Pairs with dps_ainpcs. |
 | [dps-fleet](https://github.com/DaemonAlex/dps-fleet) | Vehicle browser and workshop on one panel: extras, liveries and mods for emergency vehicles. |
 | [dps-parking](https://github.com/DaemonAlex/dps-parking) | Parking with valet, impound, violations and reserved spots. |
 | [dps-vehiclepersistence](https://github.com/DaemonAlex/dps-vehiclepersistence) | Vehicles stay where they were parked. Pairs with dps-parking. |
@@ -456,7 +495,7 @@ its own. The ones marked "pairs with" do more when both are running.
 | [dps-chat](https://github.com/DaemonAlex/dps-chat) | A command box for voice-only servers. No chat feed. |
 | [dps-filmmode](https://github.com/DaemonAlex/dps-filmmode) | One key hides every HUD layer and gives a smooth free camera for recording. |
 | [dps-fuel](https://github.com/DaemonAlex/dps-fuel) | Gas station drive-offs for the ox_fuel nozzle: ripped hose, pump fire, station camera and a police call, by odds. Pairs with dps-insurance. |
-| [dps-voice](https://github.com/DaemonAlex/dps-voice) | Spoken lines for NPCs, station announcements, dispatch and shops, from local voice models first. Pairs with dps-ainpcs. |
+| [dps-voice](https://github.com/DaemonAlex/dps-voice) | Spoken lines for NPCs, station announcements, dispatch and shops, from local voice models first. Pairs with dps_ainpcs. |
 | [dps-bags](https://github.com/DaemonAlex/dps-bags) | Real bags for ox_inventory: the bag you carry shows on your character. |
 | [dps-items](https://github.com/DaemonAlex/dps-items) | Item rules for ox_inventory: locked items, glovebox seats and an exploit watch. |
 | [dps-furniture](https://github.com/DaemonAlex/dps-furniture) | Puts streamed furniture packs into the qs-housing furniture shop. |

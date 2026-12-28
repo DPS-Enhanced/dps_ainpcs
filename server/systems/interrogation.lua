@@ -108,13 +108,7 @@ function PerformInterrogation(playerId, npcId, method)
     local citizenid = Player.PlayerData.citizenid
 
     -- Get NPC data
-    local npcData = nil
-    for _, npc in pairs(Config.NPCs) do
-        if npc.id == npcId then
-            npcData = npc
-            break
-        end
-    end
+    local npcData = GetNPCById(npcId)
 
     if not npcData then
         return { success = false, error = "npc_not_found" }
@@ -173,10 +167,10 @@ function PerformInterrogation(playerId, npcId, method)
 
     -- Add memory to NPC
     if success then
-        exports['dps-ainpcs']:AddNPCMemoryAboutPlayer(playerId, npcId, 'negative',
+        exports['dps_ainpcs']:AddNPCMemoryAboutPlayer(playerId, npcId, 'negative',
             'Was interrogated by police and gave up information', 8, 30)
     else
-        exports['dps-ainpcs']:AddNPCMemoryAboutPlayer(playerId, npcId, 'negative',
+        exports['dps_ainpcs']:AddNPCMemoryAboutPlayer(playerId, npcId, 'negative',
             'Was interrogated by police but said nothing', 5, 14)
     end
 
@@ -227,7 +221,7 @@ function GenerateInterrogationIntel(npcId, npcData, broken)
     end
 
     -- Gang NPCs might reveal gang info
-    local faction = exports['dps-ainpcs']:GetNPCFaction(npcId)
+    local faction = exports['dps_ainpcs']:GetNPCFaction(npcId)
     if faction then
         -- Reveal some faction operations
         table.insert(intel, {
@@ -288,11 +282,11 @@ function HandleInterrogationRisk(playerId, npcId, npcData, method, riskLevel)
     end
 
     -- Gang retaliation for interrogating their members
-    local faction = exports['dps-ainpcs']:GetNPCFaction(npcId)
+    local faction = exports['dps_ainpcs']:GetNPCFaction(npcId)
     if faction and riskLevel >= 2 then
         local Player = QBCore.Functions.GetPlayer(playerId)
         if Player then
-            exports['dps-ainpcs']:AddFactionTrust(Player.PlayerData.citizenid, faction, -20, "interrogated_member")
+            exports['dps_ainpcs']:AddFactionTrust(Player.PlayerData.citizenid, faction, -20, "interrogated_member")
             table.insert(consequences, {
                 type = "faction_anger",
                 faction = faction,

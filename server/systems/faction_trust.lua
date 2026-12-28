@@ -301,7 +301,7 @@ exports('BuildFactionContext', BuildFactionContext)
 -- RecordFactionKill is exposed ONLY as an export (see EXPORTS above). A
 -- server-side kill/combat attribution source (e.g. a death handler that has
 -- verified the killer/victim server-side) must call:
---     exports['dps-ainpcs']:RecordFactionKill(citizenid, victimFaction, wasOrdered)
+--     exports['dps_ainpcs']:RecordFactionKill(citizenid, victimFaction, wasOrdered)
 -- TODO: wire a server-authoritative kill source to drive this. Until then no
 -- faction kills are recorded, which is the safe default.
 

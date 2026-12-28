@@ -80,10 +80,10 @@ CreateThread(function()
         if apply(r.spot_key) then n = n + 1 else spots[r.spot_key] = nil end
     end
     publish()
-    print(('[dps-ainpcs] NPC spots: %d moved by staff'):format(n))
+    print(('[dps_ainpcs] NPC spots: %d moved by staff'):format(n))
 end)
 
-lib.callback.register('dps-ainpcs:spots:list', function(src)
+lib.callback.register('dps_ainpcs:spots:list', function(src)
     if not isStaff(src) then return nil end
     local list = {}
     for _, npc in pairs(Config.NPCs) do
@@ -110,7 +110,7 @@ lib.callback.register('dps-ainpcs:spots:list', function(src)
     return list
 end)
 
-RegisterNetEvent('dps-ainpcs:spots:goto', function(key)
+RegisterNetEvent('dps_ainpcs:spots:goto', function(key)
     local src = source
     if not isStaff(src) or type(key) ~= 'string' then return end
     local at = place(key)
@@ -120,7 +120,7 @@ RegisterNetEvent('dps-ainpcs:spots:goto', function(key)
     SetEntityCoords(ped, at.x + 1.5, at.y + 1.5, at.z + 0.5, false, false, false, false)
 end)
 
-RegisterNetEvent('dps-ainpcs:spots:set', function(key)
+RegisterNetEvent('dps_ainpcs:spots:set', function(key)
     local src = source
     if not isStaff(src) or type(key) ~= 'string' or #key > 80 then return end
     if not place(key) then return end
@@ -133,11 +133,11 @@ RegisterNetEvent('dps-ainpcs:spots:set', function(key)
     publish()
     MySQL.query(('REPLACE INTO %s (spot_key, x, y, z, h, set_by) VALUES (?, ?, ?, ?, ?, ?)'):format(TABLE),
         { key, at.x, at.y, at.z, h, GetPlayerName(src) })
-    print(('[dps-ainpcs] NPC spot %s set to %.2f, %.2f, %.2f by %s'):format(key, at.x, at.y, at.z, GetPlayerName(src)))
+    print(('[dps_ainpcs] NPC spot %s set to %.2f, %.2f, %.2f by %s'):format(key, at.x, at.y, at.z, GetPlayerName(src)))
     TriggerClientEvent('ox_lib:notify', src, { title = 'NPC spots', description = 'Saved. The NPC is here now, for everyone.', type = 'success' })
 end)
 
-RegisterNetEvent('dps-ainpcs:spots:reset', function(key)
+RegisterNetEvent('dps_ainpcs:spots:reset', function(key)
     local src = source
     if not isStaff(src) or type(key) ~= 'string' or not spots[key] then return end
     spots[key] = nil
@@ -153,5 +153,5 @@ RegisterCommand('npcspots', function(source)
         return
     end
     if not isStaff(source) then return end
-    TriggerClientEvent('dps-ainpcs:spots:open', source)
+    TriggerClientEvent('dps_ainpcs:spots:open', source)
 end, false)
