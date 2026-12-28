@@ -110,8 +110,9 @@ local function getQuestRow(citizenid, npcId, questId)
 end
 
 -----------------------------------------------------------
--- WHERE THE JOB IS: which crimes a player is asked to do now. Kept on the player as `crimeJob`
--- ({ ['crime.mailbox'] = true } or false), so a crime script can show what to look for.
+-- WHERE THE JOB IS: which crimes a player is asked to do now. Told to that player's own
+-- game only (ai-npcs:client:crimeJob, { ['crime.mailbox'] = true } or false), so a crime script can show
+-- what to look for.
 -----------------------------------------------------------
 local onJob = {}   -- citizenid -> { quest, ... } with a crime step open
 
@@ -133,7 +134,7 @@ function RefreshCrimeJobs(src, citizenid)
         end
     end
     onJob[citizenid] = #quests > 0 and quests or nil
-    if GetPlayerName(src) then Player(src).state:set('crimeJob', next(kinds) and kinds or false, true) end
+    if GetPlayerName(src) then TriggerClientEvent('ai-npcs:client:crimeJob', src, next(kinds) and kinds or false) end
 end
 
 --- What the one who gave the job knows about where it is, for the talk. "" when they are not on one of his.
@@ -156,7 +157,7 @@ end)
 AddEventHandler('QBCore:Server:OnPlayerUnload', function(src)
     local citizenid = getCitizenId(src)
     if citizenid then onJob[citizenid] = nil end
-    if GetPlayerName(src) then Player(src).state:set('crimeJob', false, true) end
+    if GetPlayerName(src) then TriggerClientEvent('ai-npcs:client:crimeJob', src, false) end
 end)
 
 CreateThread(function()   -- this script was started with players on
