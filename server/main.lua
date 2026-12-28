@@ -245,10 +245,32 @@ function GetPlayerTrust(identifier, trustCategory, npcId)
     return trustValue
 end
 
+-- How far trust can go right now. trustSteps in a back story: { { max = 10, word = true }, { max = 60, job = 'id' } }.
+--   word  somebody in the ladder has vouched for the player with this NPC
+--   job   the player has finished that job
+-- Talking and paying never get anybody past a step.
+local stepsPassed = {}
+function TrustCeiling(identifier, npc)
+    for i, step in ipairs(npc and npc.trustSteps or {}) do
+        local key = ('%s:%s:%d'):format(identifier, npc.id, i)
+        if not stepsPassed[key] then
+            local count
+            if step.word then
+                count = MySQL.scalar.await("SELECT COUNT(*) FROM ai_npc_referrals WHERE citizenid = ? AND to_npc_id = ? AND referral_type = 'ladder'", { identifier, npc.id })
+            else
+                count = MySQL.scalar.await("SELECT COUNT(*) FROM ai_npc_quests WHERE citizenid = ? AND quest_id = ? AND status = 'completed'", { identifier, step.job })
+            end
+            if (tonumber(count) or 0) < 1 then return step.max end
+            stepsPassed[key] = true
+        end
+    end
+    return 100
+end
+
 -- Add trust (cached locally, batch saved to DB)
 function AddPlayerTrust(identifier, trustCategory, npcId, amount)
     local current = GetPlayerTrust(identifier, trustCategory, npcId)
-    local newValue = math.min(100, current + amount)
+    local newValue = math.min(TrustCeiling(identifier, GetNPCById(npcId)), current + amount)
 
     -- Update cache immediately
     if not playerTrustCache[identifier] then playerTrustCache[identifier] = {} end

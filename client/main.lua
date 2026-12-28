@@ -1592,6 +1592,7 @@ RegisterNetEvent('ai-npcs:client:showMyQuests', function(list)
     local options = {}
     for _, q in ipairs(list) do
         local nextDesc = q.nextType and ('Next: ' .. q.nextType .. (q.nextLocation and (' @ ' .. q.nextLocation) or '')) or 'Ready to finish'
+        if q.nextLabel then nextDesc = q.nextLabel .. (q.nextHave and (', ' .. q.nextHave) or '') end
         options[#options + 1] = {
             title = q.title,
             description = ('%s  (%d/%d)'):format(nextDesc, q.done or 0, q.total or 0),
@@ -1796,7 +1797,7 @@ exports('AttachExternalNPC', function(id, entity)
     local cur = spawnedNPCs[id]
     if cur and cur.entity == entity then return true end
     if cur and cur.external and DoesEntityExist(cur.entity) then
-        exports.ox_target:removeLocalEntity(cur.entity, { 'talk_to_' .. id, 'pay_' .. id })
+        exports.ox_target:removeLocalEntity(cur.entity, { 'talk_to_' .. id, 'pay_' .. id, 'work_' .. id, 'jobs_' .. id })
     end
     spawnedNPCs[id] = { entity = entity, data = d, external = true }
     AddNPCTarget(entity, d)
@@ -1808,7 +1809,7 @@ exports('DetachExternalNPC', function(id)
     if not cur or not cur.external then return end
     if activeConversation and activeConversation.npcId == id then EndConversation('They stepped away.') end
     if DoesEntityExist(cur.entity) then
-        exports.ox_target:removeLocalEntity(cur.entity, { 'talk_to_' .. id, 'pay_' .. id })
+        exports.ox_target:removeLocalEntity(cur.entity, { 'talk_to_' .. id, 'pay_' .. id, 'work_' .. id, 'jobs_' .. id })
     end
     spawnedNPCs[id] = nil
 end)

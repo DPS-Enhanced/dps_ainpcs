@@ -440,6 +440,7 @@ owner can put its ped back to work.
 
 ## Recent changes
 
+- **3.6.0** The way up to Aldo starts: Lenny has the first job (mailboxes), the game counts crimes another script reports, and `trustSteps` in a back story holds trust back until somebody vouches or a job is done. Not yet seen in game.
 - **3.5.0** Rocco Santoro talks: seven people now. Aldo tells somebody new about the neighborhood, and sends them to his people for work. Not heard in game yet.
 - **3.4.0** Every written line has a tone (`data/people/*_tones.lua`), there are lines everybody shares, and people sigh, scoff, gasp and laugh. The family swears. Not heard in game yet.
 - **3.3.0** The one who stands with a person can butt in: once in a talk, to somebody new, in his own voice. Aldo has Rocco. Not seen in game yet.

@@ -62,6 +62,28 @@ Config.Quests = {}
 ]]
 
 -----------------------------------------------------------
+-- LENNY: PETTY CRIMES (the way up to Aldo, step 1)
+--   crime step: `report` is what dps_core:Report calls it, `count` how many. The game counts them.
+--   toGiver:    go back to the one who gave the job
+-----------------------------------------------------------
+Config.Quests.petty = {
+    {
+        id = "petty_mail",
+        title = "Other people's mail",
+        description = "Open five mailboxes and bring me what I need to know. Not on these blocks. Aldo's blocks are off limits.",
+        type = "task",
+        skill = "lockpicking",
+        trustRequired = 0,
+        cooldown = 1440,   -- minutes
+        objectives = {
+            { type = "crime", report = "crime.mailbox", count = 5, label = "Open mailboxes outside Little Italy" },
+            { type = "return", toGiver = true, label = "Go back to Lenny" },
+        },
+        reward = { money = 350, trust = 12 },
+    },
+}
+
+-----------------------------------------------------------
 -- STREET DEALER QUESTS (Trust: 0-40)
 -----------------------------------------------------------
 Config.Quests.street_dealer = {

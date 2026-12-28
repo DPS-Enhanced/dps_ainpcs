@@ -93,6 +93,9 @@ local function buildProgress(quest)
             amount = obj.amount or obj.count or 1,
             duration = obj.duration,   -- seconds (wait)
             location = obj.location,   -- named zone (informational only)
+            label = obj.label,         -- what the player reads
+            report = obj.report,       -- crime: the dps_core report that counts
+            toGiver = obj.toGiver,
         }
     end
     return progress
@@ -275,7 +278,8 @@ RULES.defaultCooldownMinutes = RULES.defaultCooldownMinutes or 120
 
 local ITEM_STEP = { pickup = true, collect = true, retrieve = true, deliver = true }
 local function stepCheckable(obj)
-    if obj.coords then return true end
+    if obj.coords or obj.toGiver then return true end
+    if obj.type == 'crime' then return obj.report ~= nil end
     if obj.type == 'wait' and obj.duration then return true end
     return ITEM_STEP[obj.type] == true and obj.item ~= nil
 end
@@ -385,6 +389,14 @@ RegisterNetEvent('ai-npcs:server:reportObjective', function(questId)
 
     local obj = progress[idx]
 
+    -- counted by the game as it happens, see below
+    if obj.type == 'crime' then
+        TriggerClientEvent('ox_lib:notify', src, {
+            title = quest.title, description = ('%d of %d done.'):format(obj.have or 0, obj.amount), type = 'inform'
+        })
+        return
+    end
+
     -- Anti-spoof gate: the player must either be at the objective coords, or (for
     -- objectives we can't place in the world) next to the quest-giver NPC.
     local hasCoords = obj.coords ~= nil
@@ -469,6 +481,49 @@ RegisterNetEvent('ai-npcs:server:reportObjective', function(questId)
             end)
         end
     end
+end)
+
+-----------------------------------------------------------
+-- CRIMES: another script says one was done (dps_core:Report), the job counts it
+-----------------------------------------------------------
+function CountCrime(kind, citizenid)
+    local rows = MySQL.query.await([[
+        SELECT quest_id, quest_data FROM ai_npc_quests
+        WHERE citizenid = ? AND status IN ('accepted','in_progress')
+    ]], {citizenid}) or {}
+
+    for _, row in ipairs(rows) do
+        local data = json.decode(row.quest_data or '{}')
+        local progress = data.progress or {}
+        local idx = firstIncomplete(progress)
+        local obj = idx and progress[idx]
+        if obj and obj.type == 'crime' and obj.report == kind then
+            obj.have = (obj.have or 0) + 1
+            obj.done = obj.have >= obj.amount
+            MySQL.update.await([[
+                UPDATE ai_npc_quests SET status = 'in_progress', quest_data = ?
+                WHERE citizenid = ? AND quest_id = ? AND status IN ('accepted','in_progress')
+            ]], {json.encode(data), citizenid, row.quest_id})
+
+            local quest = GetQuestById(row.quest_id)
+            local Player = exports.qbx_core:GetPlayerByCitizenId(citizenid)
+            if Player then
+                local after = progress[idx + 1]
+                TriggerClientEvent('ox_lib:notify', Player.PlayerData.source, {
+                    title = quest and quest.title or 'Job',
+                    description = obj.done and (after and after.label or 'That was the last one.') or ('%d of %d'):format(obj.have, obj.amount),
+                    type = obj.done and 'success' or 'inform'
+                })
+            end
+        end
+    end
+end
+
+-- Not a net event: only a server script can raise it.
+AddEventHandler('dps_core:report', function(report)
+    if type(report) ~= 'table' or type(report.kind) ~= 'string' or report.kind:sub(1, 6) ~= 'crime.' then return end
+    local citizenid = report.data and report.data.citizen
+    if type(citizenid) == 'string' then CountCrime(report.kind, citizenid) end
 end)
 
 -----------------------------------------------------------
@@ -568,6 +623,8 @@ RegisterNetEvent('ai-npcs:server:getMyQuests', function()
             total = #progress,
             nextType = nextIdx and progress[nextIdx].type or nil,
             nextLocation = nextIdx and progress[nextIdx].location or nil,
+            nextLabel = nextIdx and progress[nextIdx].label or nil,
+            nextHave = nextIdx and progress[nextIdx].type == 'crime' and ('%d of %d'):format(progress[nextIdx].have or 0, progress[nextIdx].amount) or nil,
         }
     end
     TriggerClientEvent('ai-npcs:client:showMyQuests', src, list)
