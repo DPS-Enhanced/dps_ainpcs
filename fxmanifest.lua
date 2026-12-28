@@ -4,7 +4,7 @@ games { 'gta5', 'gta5enhanced' }
 name 'dps_ainpcs'
 author 'DPS Enhanced'
 description 'AI-powered NPC conversation system with trust, quests, and intel'
-version '3.1.0'
+version '3.2.0'
 
 shared_scripts {
     '@ox_lib/init.lua',
@@ -33,6 +33,7 @@ server_scripts {
     'data/onmind.lua',            -- real-people pass: one thing on each NPC's mind per day
     'server/systems/situation.lua', -- real-people pass: where the NPC is, what it is doing, everyday basics
     'server/ai_handler.lua',
+    'server/systems/early.lua',   -- the first talk, from written and recorded lines
     -- v2.5 Systems
     'server/systems/rumor_mill.lua',
     'server/systems/faction_trust.lua',

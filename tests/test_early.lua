@@ -1,0 +1,44 @@
+-- The first talk: the right questions get a written line, everything else goes to the model.
+People = nil
+dofile("data/people/little_italy.lua")
+dofile("data/people/little_italy_lines.lua")
+SetTimeout = function(_, fn) fn() end
+CreateThread = function() end
+local spoke, shown = {}, {}
+SpeakNPCLine = function(_, _, text, topic) spoke[#spoke + 1] = { text, topic } end
+local oldTrigger = TriggerClientEvent
+TriggerClientEvent = function(name, _, text) shown[#shown + 1] = { name, text } end
+dofile("server/systems/early.lua")
+
+for msg, want in pairs({
+    ["Who are you?"] = 'who', ["what's your name"] = 'who', ["So what do you do around here?"] = 'job', ["hey, how you doing"] = 'how',
+    ["You got any work?"] = 'work', ["where am I?"] = 'place', ["ok bye"] = 'bye',
+    ["Where can I buy a car?"] = false, ["Who burned down the bakery?"] = false, ["whats up with Paulie"] = false,
+    ["Who are you and what do you do?"] = false, ["how are you going to pay me back the money you owe"] = false, ["Are you an AI?"] = false, [""] = false,
+}) do eq("asks: " .. msg, EarlyAsk(msg) or false, want) end
+
+local seen, chars, all = {}, 0, EarlyAll()
+for _, l in ipairs(all) do
+    chars = chars + #l.text
+    check("a line has a person and a topic", l.npc and l.topic and l.mood)
+    check("no dash or tag in a line: " .. l.text, not l.text:find("[%[%]*]") and not l.text:find("\xE2\x80\x94"))
+    check("one voice, one line: " .. l.text, not seen[l.npc .. l.text]); seen[l.npc .. l.text] = true
+end
+print(("   %d written lines, %d characters"):format(#all, chars))
+
+local function talk(id, level, cop)
+    People[id].name = People[id].name
+    return { npc = People[id], trustLevel = level, playerContext = { isCop = cop }, conversationHistory = {} }
+end
+for id in pairs(People) do
+    local c = talk(id, 'Stranger')
+    check(id .. " answers a stranger", EarlyAnswer(1, c, "who are you") == true and #c.conversationHistory == 1)
+    check(id .. " answers it once", EarlyAnswer(1, c, "who are you") == false)
+    check(id .. " gives a friend a real answer", EarlyAnswer(1, talk(id, 'Trusted'), "who are you") == false)
+    check(id .. " tells the police nothing written", EarlyAnswer(1, talk(id, 'Stranger', true), "who are you") == false)
+    for _, level in ipairs({ 'Stranger', 'Acquaintance', 'Trusted', 'Inner Circle' }) do check(id .. " says hello " .. level, type(EarlyHello(People[id], level)) == 'string') end
+    local w, before, run = talk(id, 'Stranger'), #spoke, 0
+    for _ = 1, 40 do local n = #spoke EarlyWait(1, w) run = #spoke > n and run + 1 or 0 check(id .. " does not cover two waits in a row", run < 2) end
+    check(id .. " uses every wait line once", #spoke - before == #People[id].early.wait.stranger)
+end
+TriggerClientEvent = oldTrigger

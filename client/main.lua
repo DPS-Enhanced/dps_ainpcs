@@ -1309,6 +1309,7 @@ local GESTURE_SOUNDS = {
 local function PlayNPCSound(entity, gesture)
     local speech = gesture and GESTURE_SOUNDS[gesture]
     if not speech or not entity or not DoesEntityExist(entity) then return end
+    if GetResourceState('dps-voice') == 'started' then return end   -- he has a real voice: no game grunt over it
     PlayPedAmbientSpeechNative(entity, speech, 'SPEECH_PARAMS_FORCE_NORMAL')
 end
 
@@ -1375,6 +1376,13 @@ function HailPlayer(npcId)
     PlayNPCGesture(npcInfo.entity, 'come_here')
     npcBubble(npcInfo.entity, npcInfo.data.name, hail.line or 'waves you over', npcInfo.data.name, 3500)
 end
+
+-- A short line while the answer is being made. The panel keeps waiting.
+RegisterNetEvent('ai-npcs:client:waitLine', function(text, npcId)
+    if not activeConversation or activeConversation.npcId ~= npcId or not Config.Interaction.showSubtitles then return end
+    local npc = spawnedNPCs[npcId]
+    if npc and npc.entity and DoesEntityExist(npc.entity) then npcBubble(npc.entity, activeConversation.npc.name, text, activeConversation.npc.name, 3000) end
+end)
 
 RegisterNetEvent('ai-npcs:client:receiveMessage', function(message, npcId, isNetworked, gesture)
     if not activeConversation or activeConversation.npcId ~= npcId then return end

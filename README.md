@@ -440,6 +440,7 @@ owner can put its ped back to work.
 
 ## Recent changes
 
+- **3.2.0** The first talk (hello, who are you, what do you do, any work) is written and recorded for each person, so it is there at once and the model has nothing to do. Short recorded lines cover the wait for a real answer. Everyone standing near hears a talk, not only the player. The lines are in `data/people/little_italy_lines.lua`; new ones are recorded once after a start. Not seen in game yet.
 - **3.1.0** Live talk with a model on Ollama: every call has the same shape, so the model is not loaded again in the middle of a talk, and it answers at once instead of thinking first. People say distances in blocks and miles. Someone without a gang is no longer described as having one.
 - **3.0.2** Greetings and set answers are kept for good in the voice library of dps-voice (1.4.0), and no longer count as paid live talk.
 - **3.0.1** The character list of dps_npc loads again: it needs the gang list first.
