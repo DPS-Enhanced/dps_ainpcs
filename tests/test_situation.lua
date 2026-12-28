@@ -70,9 +70,16 @@ eq("nearest mechanic", picks[1].place.name, "Bennys")
 local blk2 = FormatBasicsBlock(picks)
 check("basics header", blk2:find("=== EVERYDAY QUESTIONS ANYONE HERE CAN ANSWER ===", 1, true))
 check("basics car line", blk2:find("get a car fixed: Bennys (mechanic, right here)", 1, true))
-check("basics bank far", blk2:find("Sandy Fleeca (bank, about 2.0 km away, a drive)", 1, true))
+check("basics bank far", blk2:find("Sandy Fleeca (bank, about a mile away)", 1, true))
 eq("basics empty", FormatBasicsBlock({}), "")
 Places = places
 check("basics ctx", BuildBasicsContext({ homeLocation = vector4(10, 0, 0, 0) }):find("Bennys", 1, true))
 Places = nil
 eq("basics ctx no places", BuildBasicsContext({ homeLocation = vector4(10, 0, 0, 0) }), "")
+
+-- Distances are said in blocks and miles, never in metres.
+eq("next door", HowFar(40), "about a block")
+eq("a walk", HowFar(400), "about 4 blocks")
+eq("further", HowFar(950), "about half a mile")
+eq("a mile", HowFar(1600), "about a mile")
+eq("a drive", HowFar(3200), "about 2 miles")

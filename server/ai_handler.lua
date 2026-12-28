@@ -22,6 +22,16 @@ local pendingRequests = {}  -- Track pending requests per player
 local currentConcurrent = 0
 
 -- Token Bucket configuration (per-player limits)
+--- One shape for every call to Ollama. The context size must be the same in all of them: a
+--- different one makes Ollama load the model again, and whoever is talking waits for that.
+--- think = false: a model that thinks first spends the short answer on thinking and says nothing.
+local function ollamaCall(body, options)
+    options = options or {}
+    options.num_ctx = Config.AI.contextLength or 8192
+    body.model, body.stream, body.think, body.keep_alive, body.options = Config.AI.model, false, false, -1, options
+    return body
+end
+
 local TOKEN_BUCKET = {
     maxTokens = 5,              -- Max tokens per player (burst capacity)
     refillRate = 5,             -- Tokens per minute
@@ -451,20 +461,11 @@ function GenerateAIResponseInternal(playerId, conversation, playerMessage, onCom
 
         if useNativeApi then
             -- Native Ollama /api/chat endpoint
-            requestData = {
-                model = Config.AI.model,
-                messages = {},
-                stream = false, -- FiveM can't handle streaming
-                keep_alive = -1, -- DPS 2026-10-19 (Damon): never unload; a cold load cost 9 of 11.6 s
-                options = {
-                    temperature = Config.AI.temperature or 0.85,
-                    num_predict = Config.AI.maxTokens or 200,
-                    -- Real-people pass: the prompt carries memory, ledger, facts and situation now;
-                    -- the default 4096 context would silently drop the front of it.
-                    num_ctx = Config.AI.contextLength or 8192,
-                    repeat_penalty = Config.AI.repeatPenalty or 1.15,
-                }
-            }
+            requestData = ollamaCall({ messages = {} }, {
+                temperature = Config.AI.temperature or 0.85,
+                num_predict = Config.AI.maxTokens or 200,
+                repeat_penalty = Config.AI.repeatPenalty or 1.15,
+            })
 
             -- Add system prompt as first message for Ollama
             table.insert(requestData.messages, {
@@ -810,9 +811,9 @@ local function BuildLocalKnowledge(npc)
             if r.d < 120 then
                 where = "right here, a short walk"
             elseif r.d < 1000 then
-                where = ("about %d metres %s"):format(math.floor(r.d / 50 + 0.5) * 50, compassFrom(dx, dy))
+                where = HowFar(r.d) .. " " .. compassFrom(dx, dy)
             else
-                where = ("about %.1f km %s, a drive"):format(r.d / 1000, compassFrom(dx, dy))
+                where = ("%s %s, a drive"):format(HowFar(r.d), compassFrom(dx, dy))
             end
         else
             where = "in " .. (r.p.area or "the city")
@@ -1039,7 +1040,7 @@ function BuildContextualSystemPrompt(npc, playerContext, conversation)
             prompt = prompt .. "✗ They don't seem to have much money on them.\n"
         end
 
-        if playerContext.gang and playerContext.gang ~= "" then
+        if playerContext.gang and playerContext.gang ~= "" and playerContext.gang ~= "none" then
             prompt = prompt .. ("✓ They're affiliated with: %s\n"):format(playerContext.gang)
         end
     end
@@ -1379,12 +1380,7 @@ RegisterCommand('ainpc', function(source, args, rawCommand)
             local useNative = Config.AI.ollamaNativeApi ~= false
             if useNative then
                 testUrl = (Config.AI.apiUrl or "http://127.0.0.1:11434") .. "/api/chat"
-                testData = {
-                    model = Config.AI.model or "dolphin-llama3:8b",
-                    messages = {{ role = "user", content = "Say 'test ok' in 5 words or less." }},
-                    stream = false,
-                    options = { num_predict = 20 }
-                }
+                testData = ollamaCall({ messages = {{ role = "user", content = "Say 'test ok' in 5 words or less." }} }, { num_predict = 20 })
             else
                 testUrl = (Config.AI.apiUrl or "http://127.0.0.1:11434") .. "/v1/chat/completions"
                 testData = {
@@ -1656,7 +1652,7 @@ function RequestModelText(systemPrompt, messages, maxTokens, onDone)
     elseif provider == "ollama" and Config.AI.ollamaNativeApi ~= false then
         local msgs = { { role = "system", content = systemPrompt } }
         for _, m in ipairs(messages) do msgs[#msgs + 1] = m end
-        requestData = { model = Config.AI.model, messages = msgs, stream = false, keep_alive = -1, options = { temperature = 0.3, num_predict = maxTokens } }
+        requestData = ollamaCall({ messages = msgs }, { temperature = 0.3, num_predict = maxTokens })
         headers = { ["Content-Type"] = "application/json" }
         apiUrl = (Config.AI.apiUrl or "http://127.0.0.1:11434") .. "/api/chat"
     else
@@ -1733,7 +1729,7 @@ end
 local function warmModel(reason)
     if Config.AI.provider ~= 'ollama' or Config.AI.apiUrl == '' then return end
     local base = Config.AI.apiUrl or "http://127.0.0.1:11434"
-    local body = json.encode({ model = Config.AI.model, prompt = "", keep_alive = -1, stream = false })
+    local body = json.encode(ollamaCall({ prompt = "" }))
     PerformHttpRequest(base .. "/api/generate", function(code, response)
         if code == 200 then
             print(("[AI NPCs] model %s warm on %s (%s)"):format(Config.AI.model, base, reason))
