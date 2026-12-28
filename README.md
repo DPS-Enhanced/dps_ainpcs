@@ -440,6 +440,7 @@ owner can put its ped back to work.
 
 ## Recent changes
 
+- **3.8.0** Nobody is a dead end. NPCs build on what the player says, may turn somebody down twice, and then name who can help (`people`, `where` and `has` in `data/ladders.lua`). Asking for work in the talk opens the job list when the talk ends. A longer talk earns a little more trust. Memory notes hold facts, not opinions. No more database error without the police tables. Everybody has his own habits, memories of the city and sounds (`data/people/*_selves.lua`), and small talk about ordinary life. `helpful = true` makes somebody kind from the first word. People who stand together talk to each other when somebody is near, and about the player in the middle of a talk. Seven more hand moves. Not seen in game yet.
 - **3.7.0** 378 more written lines for Little Italy: eight or more answers to every first question and more hellos, each recorded with its tone. Words and tone sit together in `data/people/little_italy_more.lua`. Not heard in game yet.
 - **3.6.0** The way up to Aldo starts: Lenny has the first job (mailboxes), the game counts crimes another script reports, and `trustSteps` in a back story holds trust back until somebody vouches or a job is done. Not yet seen in game.
 - **3.5.0** Rocco Santoro talks: seven people now. Aldo tells somebody new about the neighborhood, and sends them to his people for work. Not heard in game yet.

@@ -164,6 +164,15 @@ local function getOfferableQuests(src, npcId)
     return offerable
 end
 
+--- Asked for work in the talk itself: the list opens after the answer, if there is something on it.
+function OfferWorkAfter(src, npcId, ms)
+    SetTimeout(ms, function()
+        if not GetPlayerName(src) or not IsPlayerNearNPC(src, npcId) then return end
+        local quests = getOfferableQuests(src, npcId)
+        if #quests > 0 then TriggerClientEvent('ai-npcs:client:showQuests', src, npcId, quests) end
+    end)
+end
+
 RegisterNetEvent('ai-npcs:server:requestQuests', function(npcId)
     local src = source
     if not IsPlayerNearNPC(src, npcId) then return end

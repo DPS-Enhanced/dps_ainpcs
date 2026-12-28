@@ -16,6 +16,34 @@ for id, topics in pairs(EarlyMore or {}) do
     end
 end
 
+-- Everybody his own person (data/people/*_selves.lua): habits and memories for the model, own sounds.
+for id, self in pairs(EarlySelves or {}) do
+    local p = People[id]
+    p.systemPrompt = ('%s\n\nWHAT YOU REMEMBER (small talk, bring it up when it fits): %s\n%s')
+        :format(p.systemPrompt, self.past, LocalLife or '')
+    local mine = {}
+    for _, s in ipairs(self.sounds) do mine[#mine + 1] = { when = s[1], words = s[2], tone = s[3] } end
+    EarlyTones[p.name].own = mine
+end
+
+--- Two of his habits, others every time: the same one in every answer is a broken record.
+function EarlyHabits(id)
+    local self, all = EarlySelves and EarlySelves[id], {}
+    if not self then return '' end
+    for h in self.habits:gmatch('[^%.]+%.') do all[#all + 1] = h:match('^%s*(.-)$') end
+    local one = table.remove(all, math.random(#all))
+    return ('Your ways, for this answer only, if they fit: %s %s Do not repeat a trick from your last answers.\n'):format(one, all[math.random(#all)])
+end
+
+-- The words of the talks between two of them are spoken like any other line.
+for _, talks in ipairs(EarlyChats or {}) do
+    for _, kind in ipairs({ 'street', 'about' }) do
+        for _, talk in ipairs(talks[kind]) do
+            for _, l in ipairs(talk) do EarlyTones[People[l[1]].name].lines[l[2]] = l[3] end
+        end
+    end
+end
+
 for id, lines in pairs(EarlyLines or {}) do
     if People and People[id] then People[id].early = lines end
 end
@@ -85,10 +113,16 @@ local lastSound = {}
 function EarlyReaction(playerId, conversation, when)
     local npc = conversation.npc
     if not EarlyTones or not EarlyTones[npc.name] or GetResourceState('dps-voice') ~= 'started' then return false end
-    local open = {}
-    for _, r in ipairs(EarlyTones.reactions) do
-        if r.when == when and (r.words ~= lastSound[npc.id] or when ~= 'wait') then open[#open + 1] = r end
+    local function fitting(list)
+        local out = {}
+        for _, r in ipairs(list or {}) do
+            if r.when == when and r.words ~= lastSound[npc.id] then out[#out + 1] = r end
+        end
+        return out
     end
+    local own, open = fitting(EarlyTones[npc.name].own), fitting(EarlyTones.reactions)
+    -- mostly his own: two people should not sound like one
+    if #own > 0 and math.random(100) <= 70 then open = own end
     local r = open[math.random(math.max(1, #open))]
     local ped = GetPlayerPed(playerId)
     if not r or not ped or ped == 0 then return false end
@@ -100,11 +134,15 @@ function EarlyReaction(playerId, conversation, when)
     return true
 end
 
+-- gesture -> which sound, and how often out of 100
+local GESTURE_SOUND = {
+    laugh = { 'laugh', 80 }, shocked = { 'shock', 80 }, damn = { 'anger', 70 }, grunt = { 'anger', 60 },
+    shrug = { 'doubt', 45 }, wave_off = { 'brush', 45 }, no = { 'brush', 35 }, nod = { 'agree', 35 }, easy = { 'calm', 50 },
+}
 --- The sound that goes with the gesture of an answer, not every time.
-local GESTURE_SOUND = { laugh = 'laugh', shocked = 'shock', damn = 'anger', grunt = 'anger' }
 function EarlyGestureSound(playerId, conversation, gesture)
     local when = GESTURE_SOUND[gesture]
-    if when and math.random(100) <= 60 then EarlyReaction(playerId, conversation, when) end
+    if when and math.random(100) <= when[2] then EarlyReaction(playerId, conversation, when[1]) end
 end
 
 local last = {}   -- "person:topic" -> the line said last there, so it is not said twice in a row
@@ -130,6 +168,13 @@ function EarlyAnswer(playerId, conversation, message)
     if HasPendingRequest and HasPendingRequest(playerId) then return false end
     local ask = EarlyAsk(message)
     if not ask or not (ANYONE[ask] or conversation.trustLevel == 'Stranger') then return false end
+    if ask == 'work' then
+        if npc.questSet then conversation.wantsWork = true end   -- his list opens when the talk is over
+        -- the written lines send you to the first step; later on the model knows who is next
+        local rung, who = nil, nil
+        if NextStepFor then rung, who = NextStepFor(npc, conversation.identifier) end
+        if rung and who.id ~= 'lenny' then return false end
+    end
     conversation.early = conversation.early or {}
     if conversation.early[ask] then return false end
     local line = pick(npc.id .. ':' .. ask, withShared(ask, npc.early[ask]))
@@ -200,6 +245,95 @@ function EarlyBuddy(playerId, conversation, after, chance)
     end)
 end
 
+local chatOrder = {}   -- "pair:kind" -> numbers still to play, shuffled: nothing comes back before all were used
+local function nextTalk(talks, kind)
+    local key = talks.pair[1] .. ':' .. talks.pair[2] .. ':' .. kind
+    local left = chatOrder[key]
+    if not left or #left == 0 then
+        left = {}
+        for i = 1, #talks[kind] do left[i] = i end
+        for i = #left, 2, -1 do
+            local j = math.random(i)
+            left[i], left[j] = left[j], left[i]
+        end
+        chatOrder[key] = left
+    end
+    return talks[kind][table.remove(left)]
+end
+
+--- Where the two of a pair stand and what they look like, or nil when they do not stand together.
+local function pairSpots(talks)
+    local a, b = GetNPCById(talks.pair[1]), GetNPCById(talks.pair[2])
+    if not a or not b or not a.standsWith or not b.standsWith then return nil end
+    return {
+        [talks.pair[1]] = { name = a.name, at = b.standsWith.coords, model = b.standsWith.model },
+        [talks.pair[2]] = { name = b.name, at = a.standsWith.coords, model = a.standsWith.model },
+    }
+end
+
+--- Says the lines of a talk one after the other and returns how long it takes. `go` is asked before every line.
+local function sayTalk(talk, spots, turn, look, start, go)
+    local at = start
+    for _, l in ipairs(talk) do
+        local one = spots[l[1]]
+        SetTimeout(at, function()
+            if not go() then return end
+            exports['dps-voice']:Say({
+                npc = one.name, text = l[2], how = EarlyTone(one.name, l[2]), keep = true, topic = 'chat', mood = 'anyone',
+                coords = vector3(one.at.x, one.at.y, one.at.z), range = 12.0, turn = turn,
+                ped = { model = joaat(one.model), look = look },
+            })
+        end)
+        at = at + math.floor(#l[2] / 14 * 1000) + 350
+    end
+    return at
+end
+
+--- The friend next to him has an opinion on the player, and he answers it.
+function EarlyAside(playerId, conversation, after)
+    local npc, said = conversation.npc, conversation.messageCount or 0
+    if GetResourceState('dps-voice') ~= 'started' or (conversation.playerContext and conversation.playerContext.isCop) then return end
+    if said - (conversation.asideAt or 0) < 3 or math.random(100) > 55 then return end
+    for _, talks in ipairs(EarlyChats or {}) do
+        local other = talks.pair[1] == npc.id and talks.pair[2] or talks.pair[2] == npc.id and talks.pair[1]
+        if other then
+            local spots = not IsNPCLockedByOther(other, playerId) and pairSpots(talks)
+            if not spots then return end
+            conversation.asideAt = said
+            sayTalk(nextTalk(talks, 'about'), spots, npc.name, playerId, math.floor(#(after or '') / 14 * 1000) + 600, function()
+                -- the player went on talking or left: the moment is gone
+                return conversation.messageCount == said and GetNPCLockOwner(npc.id) == playerId
+            end)
+            return
+        end
+    end
+end
+
+--- Two who stand together and are left alone talk to each other, for whoever walks by.
+CreateThread(function()
+    local quietTill = {}
+    while true do
+        Wait(5000)
+        local now = GetGameTimer()
+        for i, talks in ipairs(GetResourceState('dps-voice') == 'started' and EarlyChats or {}) do
+            local spots = (quietTill[i] or 0) <= now and pairSpots(talks)
+            local a, b = talks.pair[1], talks.pair[2]
+            local function free() return not GetNPCLockOwner(a) and not GetNPCLockOwner(b) end
+            if spots and free() then
+                local spot = vector3(spots[a].at.x, spots[a].at.y, spots[a].at.z)
+                for _, id in ipairs(GetPlayers()) do
+                    local ped = GetPlayerPed(id)
+                    if ped ~= 0 and #(GetEntityCoords(ped) - spot) <= 12.0 then
+                        local long = sayTalk(nextTalk(talks, 'street'), spots, a .. '+' .. b, nil, 0, free)
+                        quietTill[i] = now + long + math.random(25000, 60000)
+                        break
+                    end
+                end
+            end
+        end
+    end
+end)
+
 --- Every written line of everybody who has them, for the recorder.
 function EarlyAll()
     local out = {}
@@ -223,11 +357,22 @@ function EarlyAll()
         add(p, 'set answer', 'anyone', p.lines)
         if EarlyTones and EarlyTones[p.name] then
             for _, l in ipairs(EarlyTones.shared) do add(p, (l[1] == 'stranger' or l[1] == 'known') and 'waiting' or l[1], ANYONE[l[1]] and 'anyone' or l[1], l[2]) end
-            for _, r in ipairs(EarlyTones.reactions) do
+            local sounds = {}
+            for _, list in ipairs({ EarlyTones.reactions, EarlyTones[p.name].own or {} }) do
+                for _, r in ipairs(list) do sounds[#sounds + 1] = r end
+            end
+            for _, r in ipairs(sounds) do
                 out[#out + 1] = { npc = p.name, text = r.words, how = EarlyTones[p.name].sound .. ', ' .. r.tone, topic = 'reaction', mood = r.when, replace = true }
             end
         end
         if p.early.buddy then add(p.early.buddy, 'buddy', 'stranger', p.early.buddy.lines) end
+    end
+    for _, talks in ipairs(EarlyChats or {}) do
+        for _, kind in ipairs({ 'street', 'about' }) do
+            for _, talk in ipairs(talks[kind]) do
+                for _, l in ipairs(talk) do add(People[l[1]], 'chat', 'anyone', l[2]) end
+            end
+        end
     end
     return out
 end

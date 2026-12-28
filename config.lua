@@ -15,6 +15,8 @@ Config.Trust = {
     -- How trust is earned
     earnRates = {
         conversation = 1,       -- Per successful conversation
+        goodStory = 3,          -- On top of it when the player said at least goodStoryLines things
+        goodStoryLines = 6,
         payment = 5,            -- Per payment made
         correctItem = 10,       -- Bringing requested item
         repeatVisit = 2,        -- Coming back to same NPC

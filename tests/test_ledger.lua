@@ -29,10 +29,10 @@ local n = 0; for _ in FormatLedgerBlock(capped, { news = true }):gmatch("\n%- ")
 eq("cap 6", n, 6)
 
 -- DB path with empty tables -> empty block, no error
-MySQL.__rows = {}
+MySQL.__rows = { ["information_schema"] = { { table_name = "x" } } }
 eq("db empty", BuildLedgerContext({ trustCategory = "criminal", role = "lawyer" }), "")
 -- DB path with one closed incident -> news line for a civilian
-MySQL.__rows = { ["FROM wsb_mdt_incidents"] = { { title = "Bank Robbery", location = "Alta", h = 5 } } }
+MySQL.__rows = { ["information_schema"] = { { table_name = "wsb_mdt_incidents" } }, ["FROM wsb_mdt_incidents"] = { { title = "Bank Robbery", location = "Alta", h = 5 } } }
 local ctx = BuildLedgerContext({ trustCategory = "legitimate", role = "greeter_info" })
 check("news line", ctx:find("bank robbery in Alta", 1, true))
 MySQL.__rows = {}

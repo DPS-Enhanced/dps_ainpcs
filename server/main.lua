@@ -1026,9 +1026,12 @@ RegisterNetEvent('ai-npcs:server:endConversation', function()
             if not TalkTrustAt[key] or now - TalkTrustAt[key] >= gap then
                 TalkTrustAt[key] = now
                 AddPlayerTrust(conversation.identifier, conversation.npc.trustCategory,
-                    conversation.npcId, Config.Trust.earnRates.conversation)
+                    conversation.npcId, Config.Trust.earnRates.conversation
+                    + (conversation.messageCount >= (Config.Trust.earnRates.goodStoryLines or 6) and Config.Trust.earnRates.goodStory or 0))
             end
         end
+
+        if conversation.wantsWork and OfferWorkAfter then OfferWorkAfter(src, conversation.npcId, 700) end
 
         -- Flush trust updates immediately for this player
         FlushTrustForPlayer(conversation.identifier)

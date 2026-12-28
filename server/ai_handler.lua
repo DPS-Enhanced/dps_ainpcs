@@ -664,6 +664,7 @@ function GenerateAIResponseInternal(playerId, conversation, playerMessage, onCom
                 -- to the other free provider, or to silence, and never blocks the reply.
                 if EarlyGestureSound then EarlyGestureSound(playerId, conversation, gesture) end
                 SpeakNPCLine(playerId, npc, aiResponse)
+                if EarlyAside then EarlyAside(playerId, conversation, aiResponse) end
 
                 if Config.Debug and Config.Debug.printResponses then
                     print(("[AI NPCs] %s says: %s [gesture=%s]"):format(npc.name, aiResponse:sub(1, 80) .. "...", tostring(gesture)))
@@ -844,7 +845,20 @@ local function BuildLocalKnowledge(npc)
 end
 
 -- The gesture tags the model may end a line with. Client maps them to clips.
-GESTURE_TAGS = { "shrug", "nod", "no", "point", "wave_off", "easy", "you", "hello", "damn", "come_here", "laugh", "shocked", "grunt" }
+GESTURE_TAGS = { "shrug", "nod", "no", "point", "wave_off", "easy", "you", "hello", "damn", "come_here", "laugh", "shocked", "grunt",
+    "kiss_fingers", "chin_flick", "crazy", "knuckles", "facepalm", "shush", "clap" }
+
+--- What the player said to this NPC so far: this talk and the last one, so coming back does not start the no's again.
+function TimesSpoken(npcId, citizenid, conversation)
+    if not conversation.spokenBefore then
+        local lines = 0
+        local row = (MySQL.query.await("SELECT transcript FROM ai_npc_conversations WHERE citizenid = ? AND npc_id = ? ORDER BY id DESC LIMIT 1", { citizenid, npcId }) or {})[1]
+        local ok, said = pcall(json.decode, row and row.transcript or "[]")
+        for _, l in ipairs(ok and type(said) == "table" and said or {}) do if l.who == "player" then lines = lines + 1 end end
+        conversation.spokenBefore = lines
+    end
+    return conversation.spokenBefore + (conversation.messageCount or 0)
+end
 
 function BuildContextualSystemPrompt(npc, playerContext, conversation)
     local prompt = npc.systemPrompt .. "\n\n"
@@ -853,8 +867,12 @@ function BuildContextualSystemPrompt(npc, playerContext, conversation)
     prompt = prompt .. "=== HOW YOU TALK ===\n"
     prompt = prompt .. "You are a real person on a street in San Andreas, not an assistant. Talk the way people actually talk: short, one to three sentences, contractions, slang that fits you, half-finished thoughts, a joke or a dig when it suits you. This is an adults-only place: swearing, crude jokes and a foul mood are all fine when they fit who you are.\n"
     prompt = prompt .. "Never make lists, never use headings or bullet points, never say 'certainly', 'I understand', 'as an AI' or 'let me know'. Never summarize what was said. Never narrate rules about trust or payment; just act on them the way a person would.\n"
-    prompt = prompt .. "You only know what this prompt says you know. If asked about anything else, you shrug it off, change the subject, or lie the way this character would lie. You never invent a place, a name, a price, a time or a plan that is not written here.\n"
+    prompt = prompt .. "Ordinary life is yours to talk about freely: weather, food, family, sports, work, traffic, the city, the neighborhoods, a small story from your own day. On crime, prices, jobs, directions and other people's secrets you only know what this prompt says; there you guess, tease or send them to somebody who knows, and never make up a fact they would act on.\n"
+    prompt = prompt .. "Real people start over, cut themselves off, repeat a word, answer a question with a question and trail off. Do that now and then. Use your own habits, not the same trick every time.\n"
     prompt = prompt .. "Small stage directions in *asterisks* are fine, one at most, kept short.\n"
+    -- Damon 2026-12-28: "YES and is the rule here". A flat no with nothing after it ends the game.
+    prompt = prompt .. "YES, AND: take what they tell you and build on it. Pick up a detail from their story, ask about it, tease them with it, or test it, so the talk goes somewhere. You can doubt them, insult them and turn them down once or twice, but every answer gives them something back: a question, a hint, a dare, a name, or what they would have to do.\n"
+    prompt = prompt .. "If you can't help with something, say who can. Only name people this prompt tells you about.\n"
     -- Real-people pass: reactions sized to what was actually said. "Hello" is not a threat.
     prompt = prompt .. "Match the size of your reaction to what was actually said. A greeting, your own name, small talk: answer like a person having a normal day. Save the alarm, the whispering and the 'keep it down' for things that are genuinely risky in this world.\n"
     if npc.calibration then
@@ -1065,7 +1083,7 @@ function BuildContextualSystemPrompt(npc, playerContext, conversation)
     -- Trust level behavior
     prompt = prompt .. "\n=== TRUST LEVEL BEHAVIOR ===\n"
     if conversation.trustLevel == "Stranger" then
-        prompt = prompt .. "They are a STRANGER. Be cautious. Only share vague rumors or public knowledge. Encourage them to prove themselves or pay for information.\n"
+        prompt = prompt .. "They are a STRANGER. Be cautious. Only share rumors or public knowledge, no secrets. Let them prove themselves, and tell them how.\n"
     elseif conversation.trustLevel == "Acquaintance" then
         prompt = prompt .. "They are an ACQUAINTANCE. You've met before. Share basic information if they pay. Don't reveal sensitive details yet.\n"
     elseif conversation.trustLevel == "Trusted" then
@@ -1090,16 +1108,27 @@ function BuildContextualSystemPrompt(npc, playerContext, conversation)
     prompt = prompt .. "\n=== RESPONSE GUIDELINES ===\n"
     prompt = prompt .. "- Stay in character, always. If they are a cop, keep your cover.\n"
     prompt = prompt .. "- One or two sentences, under 45 words. Speak, do not write. Never monologue - this is talking, and they are waiting to hear you.\n"
-    prompt = prompt .. "- If they have not earned or paid for something, do not hand it over; make them work for it the way this character would.\n"
+    prompt = prompt .. "- If they have not earned or paid for something, do not hand it over; tell them what it would take, the way this character would.\n"
+    if EarlyHabits then prompt = prompt .. "- " .. EarlyHabits(npc.id) end
     prompt = prompt .. "- End your reply with exactly one gesture tag from this list, on its own at the very end: [" .. table.concat(GESTURE_TAGS, "] [") .. "]\n"
-    prompt = prompt .. "- React like a person: a joke gets [laugh], something off-colour or shocking gets [shocked] or [grunt], a brush-off gets [wave_off].\n"
+    prompt = prompt .. "- React like a person: a joke gets [laugh], something off-colour or shocking gets [shocked] or [grunt], a brush-off gets [wave_off], a hello or a plain answer gets [nod], [hello] or [shrug]. [chin_flick] only means you could not care less. [kiss_fingers] is for food or something perfect, [crazy] is for a stupid idea, [knuckles] is a quiet threat, [facepalm] is for pain at what you just heard.\n"
     -- Real-people pass: the walk tag only exists for faces with a quiet spot, and only once per talk.
     if NPCHasQuietSpot and NPCHasQuietSpot(npc) and not conversation.walked then
         prompt = prompt .. "- If you want to take them somewhere quieter to talk, end that one line with [walk] instead of a gesture: you will actually walk them to your usual quiet spot a few steps away. Only once per talk, only when it fits (something private is about to be said), and never to anywhere else.\n"
     else
-        prompt = prompt .. "- You stay where you are. Do not tell them to follow you or to go anywhere; you have nowhere to take them right now.\n"
+        prompt = prompt .. "- You stay where you are and do not take them anywhere. You can send them to a person this prompt names.\n"
     end
     prompt = prompt .. "- Never repeat a phrase or an opener you already used in this talk. If you notice you are about to, say something else.\n"
+
+    -- Who can help them next, so nobody is ever a dead end
+    if citizenid and NextStepContext then
+        local ok, nextStep = pcall(NextStepContext, npc, citizenid, TimesSpoken(npc.id, citizenid, conversation))
+        if ok then
+            if nextStep ~= "" then prompt = prompt .. nextStep .. "\n" end
+        else
+            print(("[AI NPCs] next step block failed: %s"):format(tostring(nextStep)))
+        end
+    end
 
     return prompt
 end
@@ -1713,7 +1742,7 @@ function SummarizeConversation(conversation)
     local npc = conversation.npc
     local identifier, npcId = conversation.identifier, conversation.npcId
     if not npc or not identifier or not npcId then return end
-    local sys = ("You are %s. You will be asked, out of character, what you would remember about the person you just talked to. Answer in one sentence under 25 words, third person, plain statement of fact. No quotes, no lists, no orders, no names of places you did not say."):format(npc.name)
+    local sys = ("You are %s. You will be asked, out of character, what you would remember about the person you just talked to. Answer in one sentence under 25 words, third person: what they told you about themselves and what they want. Facts only, no opinion of them. No quotes, no lists, no orders, no names of places you did not say."):format(npc.name)
     -- Copy the history and end on a user turn that asks the question; a bare history just makes the model speak the NPC's next line.
     local messages = {}
     for _, m in ipairs(conversation.conversationHistory) do messages[#messages + 1] = m end
