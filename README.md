@@ -440,6 +440,7 @@ owner can put its ped back to work.
 
 ## Recent changes
 
+- **3.0.2** Greetings and set answers are kept for good in the voice library of dps-voice (1.4.0), and no longer count as paid live talk.
 - **3.0.1** The character list of dps_npc loads again: it needs the gang list first.
 - **3.0.0** For FiveM for GTAV Enhanced. Talks for people another script places, so it adds no peds and runs no loop for them. Back stories, jobs and model settings moved to the server: players download about 100 KB less and can not read them. A player's game can no longer say that a character was arrested. The HUD goes away during a talk. Recurring characters come from `dps_npc`. Not yet seen in game.
 

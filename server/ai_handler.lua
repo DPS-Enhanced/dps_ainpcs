@@ -154,7 +154,9 @@ end
 --- *asterisks* are stripped first: they are there for the eye, and a voice reads
 --- "scratches head" out loud as words. Gesture tags go the same way. If nothing is
 --- left worth saying, nothing is spoken. Never blocks or delays the text.
-function SpeakNPCLine(playerId, npc, text)
+--- topic is given for a WRITTEN line (a greeting, a set answer). Those come round again and
+--- again, so they are bought once, kept for good in the voice library and never count as live talk.
+function SpeakNPCLine(playerId, npc, text, topic)
     if not npc or type(text) ~= "string" then return end
     if GetResourceState("dps-voice") ~= "started" then return end
 
@@ -167,7 +169,9 @@ function SpeakNPCLine(playerId, npc, text)
         npc          = npc.name,
         text         = spoken,
         targets      = playerId,
-        conversation = true,
+        conversation = topic == nil,
+        keep         = topic ~= nil,
+        topic        = topic,
     })
 end
 
@@ -176,7 +180,7 @@ function QueueAIRequest(playerId, conversation, playerMessage)
     if pendingRequests[playerId] then
         TriggerClientEvent('ai-npcs:client:receiveMessage', playerId,
             "*holds up a finger* Hold on, I'm still thinking...", conversation.npc.id)
-        SpeakNPCLine(playerId, conversation.npc, "Hold on, I'm still thinking.")
+        SpeakNPCLine(playerId, conversation.npc, "Hold on, I'm still thinking.", 'waiting')
         return
     end
 
@@ -541,7 +545,7 @@ function GenerateAIResponseInternal(playerId, conversation, playerMessage, onCom
 
             local fallback = GetFallbackResponse(npc, fallbackReason)
             TriggerClientEvent('ai-npcs:client:receiveMessage', playerId, fallback, npc.id)
-            SpeakNPCLine(playerId, npc, fallback)
+            SpeakNPCLine(playerId, npc, fallback, 'set answer')
 
             -- Log additional debug info for Ollama timeouts
             if provider == "ollama" and Config.Debug and Config.Debug.enabled then
@@ -651,14 +655,14 @@ function GenerateAIResponseInternal(playerId, conversation, playerMessage, onCom
                 print("[AI NPCs] Raw response: " .. tostring(response))
                 local fallback = GetFallbackResponse(npc, "parse_error")
                 TriggerClientEvent('ai-npcs:client:receiveMessage', playerId, fallback, npc.id)
-            SpeakNPCLine(playerId, npc, fallback)
+            SpeakNPCLine(playerId, npc, fallback, 'set answer')
             end
         elseif statusCode == 429 then
             -- Rate limited by API
             print("[AI NPCs] API rate limit hit (429)")
             local fallback = GetFallbackResponse(npc, "api_error")
             TriggerClientEvent('ai-npcs:client:receiveMessage', playerId, fallback, npc.id)
-            SpeakNPCLine(playerId, npc, fallback)
+            SpeakNPCLine(playerId, npc, fallback, 'set answer')
         elseif statusCode == 0 or statusCode == nil then
             -- Connection failed - likely Ollama not running or network issue
             print(("[AI NPCs] Connection failed to %s (provider: %s)"):format(apiUrl, provider))
@@ -671,11 +675,11 @@ function GenerateAIResponseInternal(playerId, conversation, playerMessage, onCom
                 print("  4. Model loaded? ollama pull " .. (Config.AI.model or "dolphin-llama3:8b"))
                 local fallback = GetFallbackResponse(npc, "ollama_offline")
                 TriggerClientEvent('ai-npcs:client:receiveMessage', playerId, fallback, npc.id)
-            SpeakNPCLine(playerId, npc, fallback)
+            SpeakNPCLine(playerId, npc, fallback, 'set answer')
             else
                 local fallback = GetFallbackResponse(npc, "connection_error")
                 TriggerClientEvent('ai-npcs:client:receiveMessage', playerId, fallback, npc.id)
-            SpeakNPCLine(playerId, npc, fallback)
+            SpeakNPCLine(playerId, npc, fallback, 'set answer')
             end
         elseif statusCode >= 500 then
             -- Server error
@@ -685,13 +689,13 @@ function GenerateAIResponseInternal(playerId, conversation, playerMessage, onCom
             end
             local fallback = GetFallbackResponse(npc, "server_error")
             TriggerClientEvent('ai-npcs:client:receiveMessage', playerId, fallback, npc.id)
-            SpeakNPCLine(playerId, npc, fallback)
+            SpeakNPCLine(playerId, npc, fallback, 'set answer')
         else
             print(("[AI NPCs] AI API request failed with status: %s (provider: %s)"):format(statusCode, provider))
             print("[AI NPCs] Response: " .. tostring(response))
             local fallback = GetFallbackResponse(npc, "api_error")
             TriggerClientEvent('ai-npcs:client:receiveMessage', playerId, fallback, npc.id)
-            SpeakNPCLine(playerId, npc, fallback)
+            SpeakNPCLine(playerId, npc, fallback, 'set answer')
         end
 
         if onComplete then onComplete() end

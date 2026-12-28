@@ -4,7 +4,7 @@ games { 'gta5', 'gta5enhanced' }
 name 'dps_ainpcs'
 author 'DPS Enhanced'
 description 'AI-powered NPC conversation system with trust, quests, and intel'
-version '3.0.1'
+version '3.0.2'
 
 shared_scripts {
     '@ox_lib/init.lua',
