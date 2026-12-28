@@ -169,6 +169,8 @@ function EarlyBuddy(playerId, conversation, after, chance)
     if not buddy or not at or conversation.buddySpoke or GetResourceState('dps-voice') ~= 'started' then return end
     if conversation.playerContext and conversation.playerContext.isCop then return end
     if conversation.trustLevel ~= 'Stranger' and conversation.trustLevel ~= 'Acquaintance' then return end
+    -- somebody else is talking with him
+    if buddy.id and IsNPCLockedByOther and IsNPCLockedByOther(buddy.id, playerId) then return end
     if math.random(100) > chance then return end
     conversation.buddySpoke = true
     local line = pick(npc.id .. ':buddy', buddy.lines)

@@ -3,7 +3,7 @@
 --   hello   more first words, next to `greet` in the back story
 --   who, job, place, work   answers to a stranger's first questions
 --   how, bye                answers for anyone but the police
---   buddy   the one they stand with butts in, to somebody new. He has no back story and never answers.
+--   buddy   the one they stand with butts in, to somebody new
 --   wait    said while the model works on an answer: to a stranger, and to somebody they know
 EarlyLines = {
     aldo = {
@@ -16,13 +16,13 @@ EarlyLines = {
         job = { "I drink coffee. I listen. People bring me their problems.", "I keep things quiet. You fuck with quiet, you meet me." },
         how = { "I woke up. At my age that is good news.", "The coffee is hot and nobody is shouting. I am well." },
         place = { "This is a neighborhood. People say good morning here. You should try it.", "My father carried flour on streets like this. Walk softly." },
-        work = { "I don't know your fucking name, and you ask me for work? No.", "First manners. Then we see." },
+        work = { "I don't know your fucking name, and you ask me for work? No.", "You start at the bottom, like everybody. When my people say your name, you come back.", "You came to me first. That was a mistake. Go meet my people. Then we see." },
         bye = { "Go home safe. Say hello to your mother.", "Good. Walk, don't run." },
         wait = {
             stranger = { "You interrupted me.", "Hm. Let me look at you a moment.", "Slow down. I'm an old man.", "That is a question. Let me think if I like it." },
             known = { "Sit a minute. I'm thinking.", "For you, I'll think about it." },
         },
-        buddy = { name = 'Rocco', lines = { "Hey. You see two people talking here, or you fucking blind?", "Who the fuck is this guy?", "Watch your fucking mouth, motherfucker. You know who that is?", "You believe this fucking kid?", "Boss, you want me to walk this asshole home?" } },
+        buddy = { id = 'rocco', name = 'Rocco Santoro', lines = { "Hey. You see two people talking here, or you fucking blind?", "Who the fuck is this guy?", "Watch your fucking mouth, motherfucker. You know who that is?", "You believe this fucking kid?", "Boss, you want me to walk this asshole home?" } },
     },
     paulie = {
         hello = {
@@ -39,6 +39,23 @@ EarlyLines = {
         wait = {
             stranger = { "You got ten seconds. I already don't like you.", "Hold on, hold on. This fucking guy. This motherfucker right here.", "What the fuck did you just say to me?", "Look at the balls on this motherfucker." },
             known = { "Alright, alright. Gimme a fucking second.", "Ha! You son of a bitch. Let me think." },
+        },
+    },
+    rocco = {
+        hello = {
+            Stranger = { "Hands. Let me see the fucking hands.", "That your car? Why the fuck's it facing that way?" },
+            Acquaintance = { "I know you. You walked past here twice yesterday, motherfucker." },
+            Trusted = { "Get in here. You see anybody out there? No? Good." },
+        },
+        who = { "Rocco. That's all you fucking need.", "I'm the guy who's looking at you. Who the fuck are you?" },
+        job = { "I watch. Doors, cars, motherfuckers like you.", "I keep people breathing. It's a full-time fucking job." },
+        how = { "I slept two hours. It was fucking great.", "I'm not nervous. Who said I was nervous?" },
+        place = { "This street? Three ways in, two ways out. Remember that shit.", "It's quiet here. I fucking hate quiet." },
+        work = { "Work? I don't know who the fuck you talk to at night. No.", "First I find out who you are. That takes a while, motherfucker." },
+        bye = { "Go straight. Don't stop at the fucking corner.", "Yeah. Keep your hands out of your pockets." },
+        wait = {
+            stranger = { "Hold on. You see that fucking car?", "Shh. Shut up a second.", "Why the fuck you want to know that?", "Who told you to ask me that?" },
+            known = { "Wait. Let that guy walk past first.", "Okay. Okay, shit, lemme think." },
         },
     },
     frankie = {

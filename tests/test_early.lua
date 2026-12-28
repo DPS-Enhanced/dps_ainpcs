@@ -62,7 +62,7 @@ local function boss(level, cop, with) local c = talk('aldo', level, cop) c.npc =
 local rocco = { model = 'x', coords = { x = 1, y = 2, z = 3, w = 0 } }
 local c = boss('Stranger', false, rocco)
 for _ = 1, 5 do EarlyBuddy(1, c, 'Yes?', 100) end
-check("the buddy butts in once in a talk", #said == 1 and said[1].npc == 'Rocco' and said[1].keep and said[1].turn == People.aldo.name)
+check("the buddy butts in once in a talk", #said == 1 and said[1].npc == 'Rocco Santoro' and said[1].keep and said[1].turn == People.aldo.name)
 EarlyBuddy(1, boss('Trusted', false, rocco), '', 100) EarlyBuddy(1, boss('Stranger', true, rocco), '', 100) EarlyBuddy(1, boss('Stranger', false, nil), '', 100)
 check("not to a friend, not to the police, not when nobody stands there", #said == 1)
 local before = #said
