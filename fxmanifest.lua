@@ -4,7 +4,7 @@ games { 'gta5', 'gta5enhanced' }
 name 'dps_ainpcs'
 author 'DPS Enhanced'
 description 'AI-powered NPC conversation system with trust, quests, and intel'
-version '3.0.0'
+version '3.0.1'
 
 shared_scripts {
     '@ox_lib/init.lua',
@@ -18,6 +18,7 @@ client_scripts {
 
 server_scripts {
     '@oxmysql/lib/MySQL.lua',
+    '@dps_npc/shared/gangs.lua',  -- the roster needs it
     '@dps_npc/shared/roster.lua',
     'server/config_ai.lua',       -- the model, and the lines for when it is down
     'quests.lua',                 -- on the server only: players do not get to read the jobs
