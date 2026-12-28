@@ -791,7 +791,8 @@ RegisterNetEvent('ai-npcs:server:startConversation', function(npcId, pedCoords)
     -- facts in front of it, so a face that knows you greets you like it. Static line is the
     -- fallback when the model is down or slow.
     local conversation = activeConversations[src]
-    local useModel = Config.Interaction.modelGreeting and RequestModelText and BuildContextualSystemPrompt and conversation
+    local firstTime = npc.early and talkCount == 0   -- a first hello is a written line: it is there at once
+    local useModel = not firstTime and Config.Interaction.modelGreeting and RequestModelText and BuildContextualSystemPrompt and conversation
     if greetedRecently then
         -- Greeted already. The panel just opens and the conversation carries on.
         if Config.Debug and Config.Debug.enabled then
@@ -834,8 +835,10 @@ RegisterNetEvent('ai-npcs:server:startConversation', function(npcId, pedCoords)
         -- If the model has not answered in 6 s, the static line goes out and the model line is dropped.
         SetTimeout(6000, function() deliver(greeting, nil, true) end)
     else
+        table.insert(conversation.conversationHistory, { role = "assistant", content = greeting })
         TriggerClientEvent('ai-npcs:client:receiveMessage', src, greeting, npc.id)
         SpeakNPCLine(src, npc, greeting, 'greeting')
+        EarlyBuddy(src, conversation, greeting, 60)
     end
 
     -- Add trust for visiting (H1: rate-limited per NPC per player so it can't
@@ -857,7 +860,7 @@ end)
 
 function BuildContextualGreeting(npc, playerContext, trustLevel, talkCount)
     if npc.greet then
-        return playerContext.isCop and npc.greet.cop or npc.greet[trustLevel] or npc.greet['Stranger']
+        return playerContext.isCop and npc.greet.cop or EarlyHello(npc, trustLevel) or npc.greet['Stranger']
     end
 
     local greeting = npc.personality.greeting
@@ -976,6 +979,9 @@ RegisterNetEvent('ai-npcs:server:sendMessage', function(message, paymentOffer)
         role = "user",
         content = message
     })
+
+    -- The first questions everybody asks have a written, recorded answer
+    if EarlyAnswer(src, conversation, message) then return end
 
     -- Generate AI response with full context
     GenerateAIResponse(src, conversation, message)

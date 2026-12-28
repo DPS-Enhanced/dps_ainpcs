@@ -166,6 +166,8 @@ end
 --- left worth saying, nothing is spoken. Never blocks or delays the text.
 --- topic is given for a WRITTEN line (a greeting, a set answer). Those come round again and
 --- again, so they are bought once, kept for good in the voice library and never count as live talk.
+local TALK_RANGE <const> = 10.0   -- metres: how far off a talk can be overheard
+
 function SpeakNPCLine(playerId, npc, text, topic)
     if not npc or type(text) ~= "string" then return end
     if GetResourceState("dps-voice") ~= "started" then return end
@@ -175,15 +177,23 @@ function SpeakNPCLine(playerId, npc, text, topic)
     spoken = spoken:gsub("%s+", " "):match("^%s*(.-)%s*$")
     if spoken == "" then return end
 
+    -- Everyone standing near hears it, from where the talk is.
+    local ped = GetPlayerPed(playerId)
+    local here = ped and ped ~= 0 and GetEntityCoords(ped) or nil
     exports["dps-voice"]:Say({
         npc          = npc.name,
         text         = spoken,
-        targets      = playerId,
+        targets      = not here and playerId or nil,
+        coords       = here,
+        range        = TALK_RANGE,
+        payer        = playerId,
         conversation = topic == nil,
         keep         = topic ~= nil,
         topic        = topic,
     })
 end
+
+function HasPendingRequest(playerId) return pendingRequests[playerId] ~= nil end
 
 function QueueAIRequest(playerId, conversation, playerMessage)
     -- Check if player already has a pending request
@@ -221,6 +231,8 @@ function QueueAIRequest(playerId, conversation, playerMessage)
             print(("[AI NPCs] Player %s rate limited - %d tokens, wait %ds"):format(
                 playerId, tokensRemaining, waitTime))
         end
+    elseif EarlyWait then
+        EarlyWait(playerId, conversation)
     end
 
     -- Add to queue
@@ -639,7 +651,10 @@ function GenerateAIResponseInternal(playerId, conversation, playerMessage, onCom
 
                 -- Send response to client (with networked flag for text-subtitle broadcast)
                 local isNetworked = Config.Sound and Config.Sound.enableNetworked or false
-                TriggerClientEvent('ai-npcs:client:receiveMessage', playerId, aiResponse, npc.id, isNetworked, gesture)
+                -- after the line that covered the wait; the voice waits its turn by itself
+                local hold = (conversation.speakUntil or 0) - GetGameTimer()
+                local function show() TriggerClientEvent('ai-npcs:client:receiveMessage', playerId, aiResponse, npc.id, isNetworked, gesture) end
+                if hold > 0 then SetTimeout(hold, show) else show() end
 
                 -- (L3) TTS is back, now through dps-voice:
                 -- Speak it. A conversation is novel text every time, so it uses this
