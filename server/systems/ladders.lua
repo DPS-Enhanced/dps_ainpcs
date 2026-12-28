@@ -185,7 +185,10 @@ function NextStepContext(npc, citizenid, said)
     local rung, who = NextStepFor(npc, citizenid)
     if not rung then return "" end
     local out = { "=== THEIR WAY FORWARD (this is real, use it) ===" }
-    if who.id == npc.id then
+    local doing = who.id == npc.id and JobPlaceContext and JobPlaceContext(npc, citizenid) or ""
+    if doing ~= "" then
+        out[#out + 1] = doing
+    elseif who.id == npc.id then
         out[#out + 1] = "That is you. You have work for them right now. When they ask for work, money or a way in, say yes in your own way and tell them to ask you about work."
     else
         out[#out + 1] = ("The one who can help them now is %s, %s. He has %s."):format(who.name, rung.where or "around here", rung.has or "work for them")

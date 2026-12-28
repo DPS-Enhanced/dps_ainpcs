@@ -65,19 +65,26 @@ Config.Quests = {}
 -- LENNY: PETTY CRIMES (the way up to Aldo, step 1)
 --   crime step: `report` is what dps_core:Report calls it, `count` how many. The game counts them.
 --   toGiver:    go back to the one who gave the job
+--   go:         where to do it. Every job says so: a street, a spot for the waypoint, and what the giver knows
+--               about it. What he says when you take it is in data/people, under go_<job id>
 -----------------------------------------------------------
 Config.Quests.petty = {
     {
         id = "petty_mail",
         title = "Other people's mail",
-        description = "Open five mailboxes and bring me what I need to know. Not on these blocks. Aldo's blocks are off limits.",
+        description = "Open five mailboxes on West Mirror Drive in Mirror Park, up the hill, and bring me what I need to know. Never on Aldo's blocks. It is marked on your map.",
         type = "task",
         skill = "lockpicking",
         trustRequired = 0,
         cooldown = 1440,   -- minutes
         objectives = {
-            { type = "crime", report = "crime.mailbox", count = 5, label = "Open mailboxes outside Little Italy" },
+            { type = "crime", report = "crime.mailbox", count = 5, label = "Open mailboxes around West Mirror Drive, Mirror Park" },
             { type = "return", toGiver = true, label = "Go back to Lenny" },
+        },
+        go = {
+            street = "West Mirror Drive, Mirror Park",
+            x = 907.9, y = -582.2,
+            hint = "Up the hill, northeast of Little Italy. Nice houses, a mailbox at nearly every one, blue ones on the street too. Any mailbox outside Little Italy counts. Aldo's own blocks never.",
         },
         reward = { money = 350, trust = 12 },
     },

@@ -463,6 +463,11 @@ EarlyMore = {
             { "Shh, shh, not so fucking loud. Yeah. Yeah, I got something for you.", 'panicky, then delighted' },
             { "Who sent you? Paulie? Vinnie? Did they say something nice? Doesn't matter! I got work, look.", 'hopeful, rushed' },
         },
+        go_petty_mail = {
+            { "West Mirror Drive! Up the hill, Mirror Park. Nice houses, mailbox at every fucking one. Five of them, then back to me.", 'fast, hushed, excited' },
+            { "Okay, Mirror Park. West Mirror Drive. Rich people get the best mail. Do five. Not here! Never here. Aldo gets mail here.", 'scheming, then suddenly scared' },
+            { "Go up the hill to Mirror Park, you want West Mirror Drive. I put it on your map. I'm good at maps. Five boxes, okay?", 'proud, eager' },
+        },
         bye = {
             { "Don't tell nobody! Or tell them it was my idea, if it goes good.", 'whispered, hopeful' },
             { "You're leaving? Now? With that guy looking at me?", 'panicky, small' },

@@ -161,6 +161,13 @@ function EarlyHello(npc, level)
     return pick(npc.id .. ':hello:' .. level, all)
 end
 
+--- Says where to go, when somebody takes a job from him.
+function EarlyGo(playerId, npc, questId)
+    local line = npc and npc.early and pick(npc.id .. ':go:' .. questId, npc.early['go_' .. questId])
+    if line then SpeakNPCLine(playerId, npc, line, 'job details') end
+    return line
+end
+
 --- Answers with a written line. False: this one is for the model.
 function EarlyAnswer(playerId, conversation, message)
     local npc = conversation.npc
@@ -352,6 +359,9 @@ function EarlyAll()
             add(p, 'greeting', level:lower(), p.early.hello[level] or {})
         end
         for _, ask in ipairs(ASKS) do add(p, ask[1], ANYONE[ask[1]] and 'anyone' or 'stranger', p.early[ask[1]] or {}) end
+        for key, lines in pairs(p.early) do
+            if key:sub(1, 3) == 'go_' then add(p, 'job details', 'anyone', lines) end
+        end
         add(p, 'waiting', 'stranger', p.early.wait.stranger)
         add(p, 'waiting', 'known', p.early.wait.known)
         add(p, 'set answer', 'anyone', p.lines)

@@ -1614,6 +1614,7 @@ RegisterNetEvent('ai-npcs:client:showMyQuests', function(list)
             title = q.title,
             description = ('%s  (%d/%d)'):format(nextDesc, q.done or 0, q.total or 0),
             onSelect = function()
+                if q.go then SetNewWaypoint(q.go.x, q.go.y) end
                 TriggerServerEvent('ai-npcs:server:reportObjective', q.questId)
             end
         }
@@ -1625,6 +1626,7 @@ end)
 
 RegisterNetEvent('ai-npcs:client:questAccepted', function(data)
     if not data then return end
+    if data.go then SetNewWaypoint(data.go.x, data.go.y) end
     exports['ox_lib']:notify({
         title = 'New Job: ' .. (data.title or ''),
         description = data.description or 'Job accepted.',

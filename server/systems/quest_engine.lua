@@ -110,6 +110,65 @@ local function getQuestRow(citizenid, npcId, questId)
 end
 
 -----------------------------------------------------------
+-- WHERE THE JOB IS: which crimes a player is asked to do now. Kept on the player as `crimeJob`
+-- ({ ['crime.mailbox'] = true } or false), so a crime script can show what to look for.
+-----------------------------------------------------------
+local onJob = {}   -- citizenid -> { quest, ... } with a crime step open
+
+function RefreshCrimeJobs(src, citizenid)
+    local rows = MySQL.query.await([[
+        SELECT quest_id, quest_data FROM ai_npc_quests
+        WHERE citizenid = ? AND status IN ('accepted','in_progress')
+    ]], {citizenid}) or {}
+    local kinds, quests = {}, {}
+    for _, row in ipairs(rows) do
+        for _, obj in ipairs((json.decode(row.quest_data or '{}')).progress or {}) do
+            if not obj.done then
+                if obj.type == 'crime' and obj.report then
+                    kinds[obj.report] = true
+                    quests[#quests + 1] = GetQuestById(row.quest_id)
+                end
+                break
+            end
+        end
+    end
+    onJob[citizenid] = #quests > 0 and quests or nil
+    if GetPlayerName(src) then Player(src).state:set('crimeJob', next(kinds) and kinds or false, true) end
+end
+
+--- What the one who gave the job knows about where it is, for the talk. "" when they are not on one of his.
+function JobPlaceContext(npc, citizenid)
+    local own = Config.Quests[GetNPCQuestSet(npc) or '']
+    for _, quest in ipairs(own and onJob[citizenid] or {}) do
+        for _, q in ipairs(own) do
+            if q.id == quest.id and q.go then
+                return ("They are doing a job for you right now: %s The place is %s. %s If they ask where or how, tell them straight away, with the street name."):format(q.description, q.go.street, q.go.hint or '')
+            end
+        end
+    end
+    return ''
+end
+
+AddEventHandler('QBCore:Server:PlayerLoaded', function(player)
+    RefreshCrimeJobs(player.PlayerData.source, player.PlayerData.citizenid)
+end)
+
+AddEventHandler('QBCore:Server:OnPlayerUnload', function(src)
+    local citizenid = getCitizenId(src)
+    if citizenid then onJob[citizenid] = nil end
+    if GetPlayerName(src) then Player(src).state:set('crimeJob', false, true) end
+end)
+
+CreateThread(function()   -- this script was started with players on
+    Wait(2000)
+    for _, id in ipairs(GetPlayers()) do
+        local src = tonumber(id)
+        local citizenid = getCitizenId(src)
+        if citizenid then RefreshCrimeJobs(src, citizenid) end
+    end
+end)
+
+-----------------------------------------------------------
 -- OFFER: what can this NPC offer this player right now?
 -----------------------------------------------------------
 local function getOfferableQuests(src, npcId)
@@ -264,8 +323,11 @@ RegisterNetEvent('ai-npcs:server:acceptQuest', function(npcId, questId)
     })
     TriggerClientEvent('ai-npcs:client:questAccepted', src, {
         questId = questId, npcId = npcId, title = quest.title,
-        description = quest.description
+        description = quest.description,
+        go = quest.go and { x = quest.go.x, y = quest.go.y } or nil,
     })
+    RefreshCrimeJobs(src, citizenid)
+    if EarlyGo then EarlyGo(src, npc, questId) end
 end)
 
 -----------------------------------------------------------
@@ -523,6 +585,7 @@ function CountCrime(kind, citizenid)
                     description = obj.done and (after and after.label or 'That was the last one.') or ('%d of %d'):format(obj.have, obj.amount),
                     type = obj.done and 'success' or 'inform'
                 })
+                if obj.done then RefreshCrimeJobs(Player.PlayerData.source, citizenid) end
             end
         end
     end
@@ -624,7 +687,9 @@ RegisterNetEvent('ai-npcs:server:getMyQuests', function()
         local doneCount = 0
         for _, o in ipairs(progress) do if o.done then doneCount = doneCount + 1 end end
         local nextIdx = firstIncomplete(progress)
+        local step = nextIdx and quest and quest.objectives and quest.objectives[nextIdx]   -- today's words, not those of the day it was taken
         list[#list + 1] = {
+            go = quest and quest.go and nextIdx and progress[nextIdx].type == 'crime' and { x = quest.go.x, y = quest.go.y } or nil,
             questId = row.quest_id,
             title = quest and quest.title or row.quest_id,
             status = row.status,
@@ -632,7 +697,7 @@ RegisterNetEvent('ai-npcs:server:getMyQuests', function()
             total = #progress,
             nextType = nextIdx and progress[nextIdx].type or nil,
             nextLocation = nextIdx and progress[nextIdx].location or nil,
-            nextLabel = nextIdx and progress[nextIdx].label or nil,
+            nextLabel = nextIdx and (step and step.label or progress[nextIdx].label) or nil,
             nextHave = nextIdx and progress[nextIdx].type == 'crime' and ('%d of %d'):format(progress[nextIdx].have or 0, progress[nextIdx].amount) or nil,
         }
     end
