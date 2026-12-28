@@ -1,6 +1,21 @@
 -- The talk everybody has first: hello, who are you, what do you do. Written lines (data/people/*_lines.lua)
 -- that are recorded once and kept, so the answer is there at once and the model has nothing to do.
 -- Anything else, and the same question asked twice, goes to the model.
+--
+-- EarlyMore (data/people/*_more.lua) holds more of them, words and tone together: { words, tone }.
+for id, topics in pairs(EarlyMore or {}) do
+    local mine, tones = EarlyLines[id], EarlyTones[People[id].name].lines
+    for topic, list in pairs(topics) do
+        local set, key = topic:match('^(%l+)_(%a+)$')
+        local to = set and mine[set] or mine
+        to[key or topic] = to[key or topic] or {}
+        for _, l in ipairs(list) do
+            table.insert(to[key or topic], l[1])
+            tones[l[1]] = l[2]
+        end
+    end
+end
+
 for id, lines in pairs(EarlyLines or {}) do
     if People and People[id] then People[id].early = lines end
 end

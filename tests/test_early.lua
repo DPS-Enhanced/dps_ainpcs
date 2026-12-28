@@ -3,6 +3,7 @@ People = nil
 dofile("data/people/little_italy.lua")
 dofile("data/people/little_italy_lines.lua")
 dofile("data/people/little_italy_tones.lua")
+dofile("data/people/little_italy_more.lua")
 local oldTimer, clock = GetGameTimer, 0
 GetGameTimer = function() clock = clock + 6 * 60000 return clock end   -- nobody waits for a shared line here
 SetTimeout = function(_, fn) fn() end
@@ -37,6 +38,12 @@ for _, l in ipairs(all) do
 end
 print(("   %d written lines, %d characters"):format(#all, chars))
 
+for id, p in pairs(People) do
+    for _, ask in ipairs({ 'who', 'job', 'how', 'place', 'work', 'bye' }) do check(id .. " has 8 answers or more: " .. ask, #p.early[ask] >= 8) end
+    for level, n in pairs({ Stranger = 6, Acquaintance = 5, Trusted = 5 }) do check(id .. " has enough hellos: " .. level, #p.early.hello[level] >= n) end
+    for set in pairs(p.early.wait) do check("a wait set is one of the two: " .. set, set == 'stranger' or set == 'known') end
+end
+
 local function talk(id, level, cop)
     People[id].name = People[id].name
     return { npc = People[id], trustLevel = level, playerContext = { isCop = cop }, conversationHistory = {} }
@@ -49,7 +56,7 @@ for id in pairs(People) do
     check(id .. " tells the police nothing written", EarlyAnswer(1, talk(id, 'Stranger', true), "who are you") == false)
     for _, level in ipairs({ 'Stranger', 'Acquaintance', 'Trusted', 'Inner Circle' }) do check(id .. " says hello " .. level, type(EarlyHello(People[id], level)) == 'string') end
     local w, before, run = talk(id, 'Stranger'), #spoke, 0
-    for _ = 1, 40 do local n = #spoke EarlyWait(1, w) run = #spoke > n and run + 1 or 0 check(id .. " does not cover two waits in a row", run < 2) end
+    for _ = 1, 400 do local n = #spoke EarlyWait(1, w) run = #spoke > n and run + 1 or 0 check(id .. " does not cover two waits in a row", run < 2) end
     check(id .. " uses every wait line once", #spoke - before == #People[id].early.wait.stranger + 4)
 end
 
